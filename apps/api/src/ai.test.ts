@@ -168,4 +168,61 @@ describe('Phase A7 Evidence-Bound AI, Quotas, and Claims Publish Gate', () => {
 
     await dbCtx.close();
   });
+
+  it('runs portfolio critic, lists mock/ollama/hosted adapter statuses, and enforces ownership', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-b10-'));
+    tmpDirs.push(tmpDir);
+
+    const dbCtx = await createDatabase(':memory:');
+    await ensureSeeded(dbCtx);
+    const app = createApp({ dbCtx, storage: new LocalStorageAdapter(tmpDir) });
+
+    const demoRes = await app.request('/api/auth/demo', { method: 'POST' });
+    const cookie = extractCookie(demoRes);
+
+    const statusRes = await app.request('/api/ai/status', { headers: { cookie } });
+    expect(statusRes.status).toBe(200);
+    const statusJson = (await statusRes.json()) as {
+      adapters: Array<{ id: string; state: string }>;
+    };
+    expect(statusJson.adapters.some((a) => a.id === 'mock')).toBe(true);
+    expect(statusJson.adapters.some((a) => a.id === 'ollama')).toBe(true);
+    expect(statusJson.adapters.some((a) => a.id === 'hosted' && a.state === 'disabled')).toBe(true);
+
+    const listRes = await app.request('/api/portfolios', { headers: { cookie } });
+    const listJson = (await listRes.json()) as { portfolios: Array<{ id: string }> };
+    const portId = listJson.portfolios[0]!.id;
+
+    const criticRes = await app.request('/api/ai/critic', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ portfolioId: portId }),
+    });
+    expect(criticRes.status).toBe(200);
+    const criticJson = (await criticRes.json()) as {
+      critique: { score: number; items: Array<{ kind: string }> };
+    };
+    expect(criticJson.critique.score).toBeGreaterThan(0);
+    expect(criticJson.critique.items.some((i) => i.kind === 'ai-opinion')).toBe(true);
+
+    // Cross-user isolation
+    const regB = await app.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'critic-other@example.local',
+        password: 'Password123!',
+        name: 'Other',
+      }),
+    });
+    const cookieB = extractCookie(regB);
+    const crossCritic = await app.request('/api/ai/critic', {
+      method: 'POST',
+      headers: { cookie: cookieB, 'content-type': 'application/json' },
+      body: JSON.stringify({ portfolioId: portId }),
+    });
+    expect(crossCritic.status).toBe(404);
+
+    await dbCtx.close();
+  });
 });

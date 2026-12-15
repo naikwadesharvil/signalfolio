@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import {
+  critiquePortfolio,
   draftFromGapAnswers,
   draftRepoCaseStudy,
   getActiveProviderStatus,
@@ -9,7 +10,7 @@ import {
 } from '@signalfolio/ai';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
-import { aiRuns } from '../db/schema.js';
+import { aiRuns, careerProfiles, portfolios } from '../db/schema.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
 
 const PLAN_QUOTAS: Record<string, number> = {
@@ -109,7 +110,32 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
       .orderBy(desc(aiRuns.createdAt))
       .limit(10);
 
-    return c.json({ status, quota, recentRuns });
+    const adapters = [
+      {
+        id: 'mock',
+        label: 'Mock (Deterministic Local)',
+        state: status.active === 'mock' ? 'active' : 'standby',
+        detail: 'Always available offline for zero-cost testing & demo use.',
+      },
+      {
+        id: 'ollama',
+        label: `Ollama (${status.ollamaUrl})`,
+        state: status.ollamaReachable ? (status.active === 'ollama' ? 'active' : 'ready') : 'offline',
+        detail: status.ollamaReachable
+          ? 'Local Ollama model detected and reachable.'
+          : 'Not running or model not pulled locally — safely inactive.',
+      },
+      {
+        id: 'hosted',
+        label: 'Hosted LLM Adapter',
+        state: status.hostedEnabled ? 'active' : 'disabled',
+        detail: status.hostedEnabled
+          ? 'Configured via SIGNALFOLIO_HOSTED_LLM_KEY.'
+          : 'Disabled without SIGNALFOLIO_HOSTED_LLM_KEY (no paid calls made).',
+      },
+    ];
+
+    return c.json({ status, adapters, quota, recentRuns });
   });
 
   router.post('/improve', async (c) => {
@@ -178,6 +204,43 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const caseStudy = await draftRepoCaseStudy(parsed.data);
     const runId = await enforceQuotaAndLog(user.id, user.plan, 'repo_case_study', caseStudy.usage);
     return c.json({ runId, caseStudy });
+  });
+
+  router.post('/critic', async (c) => {
+    const user = requireAuth(c);
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json(
+        { error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota },
+        429,
+      );
+    }
+
+    const body = await c.req.json().catch(() => null);
+    const parsed = z.object({ portfolioId: z.string().uuid() }).safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, parsed.data.portfolioId), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.json({ error: 'not_found' }, 404);
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.id, port.careerProfileId))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 400);
+
+    const critique = await critiquePortfolio(cp.doc, port.draftDoc);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'portfolio_critic', critique.usage);
+    return c.json({ runId, critique });
   });
 
   router.post('/accept', async (c) => {

@@ -14,6 +14,7 @@ import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
 import { ImportPage } from './pages/ImportPage.js';
 import { AnalyticsPage } from './pages/AnalyticsPage.js';
+import { AiStudioPage } from './pages/AiStudioPage.js';
 import {
   PortfoliosPage,
   SettingsPage,
@@ -162,6 +163,17 @@ function WorkspaceApp() {
         onSelect: () => {
           setEditingPortfolioId(null);
           setActiveNav('templates');
+        },
+      },
+      {
+        id: 'nav-ai-studio',
+        group: 'Go',
+        label: 'AI Studio · Writing & Portfolio Critic',
+        shortcut: 'G U',
+        keywords: ['ai', 'critic', 'bullet', 'case study'],
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('ai-studio');
         },
       },
       {
@@ -334,6 +346,9 @@ function WorkspaceApp() {
                       onOpenEditor={(id) => setEditingPortfolioId(id)}
                     />
                   </Suspense>
+                )}
+                {activeNav === 'ai-studio' && (
+                  <AiStudioPage overview={overview} onProfileSaved={loadOverview} />
                 )}
                 {activeNav === 'analytics' && <AnalyticsPage />}
                 {activeNav === 'settings' && (

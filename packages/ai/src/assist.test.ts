@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   MockAiProvider,
+  critiquePortfolio,
   draftFromGapAnswers,
   draftRepoCaseStudy,
   improveBullet,
   verifyClaimGrounding,
 } from './index.js';
+import { createDefaultPortfolioDoc, createEmptyCareerProfile } from '@signalfolio/schema';
 
 describe('@signalfolio/ai (Phase A7 Evidence-Bound Assist)', () => {
   it('strengthens weak verbs without inventing unsupported numbers', async () => {
@@ -56,5 +58,29 @@ describe('@signalfolio/ai (Phase A7 Evidence-Bound Assist)', () => {
       provider,
     );
     expect(cs.highlights.every((h) => h.status === 'supported')).toBe(true);
+  });
+
+  it('produces deterministic lints plus clearly labelled AI opinion in portfolio critic', async () => {
+    const provider = new MockAiProvider();
+    const profile = createEmptyCareerProfile('Jordan Vance', 'jordan@example.invalid');
+    profile.basics.headline = 'Distributed Systems Engineer';
+    profile.projects.push({
+      id: 'p1',
+      name: 'TraceLite',
+      tagline: 'Lightweight flamegraphs',
+      description: 'Exports HTML traces.',
+      outcome: '850 GitHub stars',
+      techStack: ['TypeScript'],
+      highlights: [],
+      media: [],
+      featured: true,
+      provenance: [],
+    });
+    const portfolio = createDefaultPortfolioDoc('Jordan Vance', 'constellation');
+    const critique = await critiquePortfolio(profile, portfolio, provider);
+    expect(critique.score).toBeGreaterThan(0);
+    expect(critique.aiSummary).toContain('Jordan Vance');
+    expect(critique.items.some((i) => i.kind === 'ai-opinion')).toBe(true);
+    expect(critique.items.some((i) => i.kind === 'deterministic')).toBe(true);
   });
 });

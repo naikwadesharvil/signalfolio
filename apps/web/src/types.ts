@@ -6,6 +6,7 @@ export type NavDestination =
   | 'career-profile'
   | 'import'
   | 'templates'
+  | 'ai-studio'
   | 'analytics'
   | 'settings';
 

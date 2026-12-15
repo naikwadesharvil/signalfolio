@@ -1,4 +1,6 @@
+import type { CareerProfileDoc, PortfolioDoc } from '@signalfolio/schema';
 import { z } from 'zod';
+import { evaluatePortfolioHealth } from './health.js';
 import { getActiveProviderStatus, type AiProvider, type AiUsage } from './provider.js';
 
 export interface ImprovedBulletResult {
@@ -206,6 +208,117 @@ export async function draftRepoCaseStudy(
       sourceSpan: repo.highlights[0] ?? repo.description ?? repo.name,
       status: verifyClaimGrounding(text, corpus).supported ? 'supported' : 'unsupported',
     })),
+    usage,
+  };
+}
+
+export interface PortfolioCritiqueItem {
+  id: string;
+  severity: 'info' | 'warn';
+  kind: 'deterministic' | 'ai-opinion';
+  title: string;
+  suggestion: string;
+}
+
+export interface PortfolioCritiqueResult {
+  score: number;
+  grade: 'Strong' | 'Good' | 'Needs work';
+  items: PortfolioCritiqueItem[];
+  aiSummary: string;
+  usage: AiUsage;
+}
+
+export async function critiquePortfolio(
+  profile: CareerProfileDoc,
+  portfolio: PortfolioDoc,
+  customProvider?: AiProvider,
+): Promise<PortfolioCritiqueResult> {
+  const provider = customProvider ?? (await getActiveProviderStatus()).provider;
+  const health = evaluatePortfolioHealth(profile, portfolio);
+  const items: PortfolioCritiqueItem[] = [];
+
+  for (const check of health.checks) {
+    if (check.status !== 'pass') {
+      items.push({
+        id: `crit-${check.id}`,
+        severity: check.status === 'fail' ? 'warn' : 'info',
+        kind: 'deterministic',
+        title: check.label,
+        suggestion: check.detail,
+      });
+    }
+  }
+
+  if (profile.basics.summary.length > 420) {
+    items.push({
+      id: 'crit-summary-length',
+      severity: 'info',
+      kind: 'deterministic',
+      title: 'Trim top summary for 10-second recruiter scan',
+      suggestion: `Your summary is ${profile.basics.summary.length} characters. Tightening to <= 300 characters makes Recruiter mode scannable above the fold.`,
+    });
+  }
+
+  const unconfirmedClaims = portfolio.claims.filter((c) => c.status === 'unsupported');
+  if (unconfirmedClaims.length > 0) {
+    items.push({
+      id: 'crit-claims-gate',
+      severity: 'warn',
+      kind: 'deterministic',
+      title: `${unconfirmedClaims.length} unverified claim(s) in ledger`,
+      suggestion: 'Review and confirm or remove flagged sentences in the Claims Ledger before publishing.',
+    });
+  }
+
+  const CriticAiSchema = z.object({
+    aiSummary: z.string().min(1),
+    editorialTip: z.string().min(1),
+  });
+
+  const leadProject = profile.projects[0];
+  const leadRole = profile.experience[0];
+  const fallbackSummary = [
+    `${profile.basics.name} leads with ${profile.projects.length} project(s) and ${profile.experience.length} role(s) targeting ${portfolio.templateKey} (${portfolio.defaultMode} default).`,
+    leadProject
+      ? `Anchor the first viewport around "${leadProject.name}"${leadProject.outcome ? ` (${leadProject.outcome})` : ''}.`
+      : 'Add one flagship project with a measurable outcome so visitors immediately grasp impact.',
+  ].join(' ');
+
+  const fallbackTip =
+    leadRole && leadRole.highlights.length === 0
+      ? `Add 2 concrete highlight bullets under ${leadRole.role} at ${leadRole.company}.`
+      : 'Lead Recruiter mode with 1-sentence measurable outcomes and keep 3D scenes tuned to balanced density.';
+
+  const { data, usage } = await provider.generateStructured(
+    'Provide a concise editorial portfolio critique grounded strictly in the supplied profile and portfolio structure.',
+    JSON.stringify({
+      name: profile.basics.name,
+      headline: profile.basics.headline,
+      templateKey: portfolio.templateKey,
+      healthScore: health.score,
+      projectNames: profile.projects.map((p) => p.name),
+      failingChecks: items.map((i) => i.title),
+    }),
+    CriticAiSchema,
+    () => ({
+      aiSummary: fallbackSummary,
+      editorialTip: fallbackTip,
+    }),
+  );
+
+  items.push({
+    id: 'crit-ai-editorial',
+    severity: 'info',
+    kind: 'ai-opinion',
+    title: 'Editorial positioning note (AI-generated opinion)',
+    suggestion: data.editorialTip,
+  });
+
+  return {
+    score: health.score,
+    grade: health.grade,
+    items,
+    aiSummary: data.aiSummary,
     usage,
   };
 }

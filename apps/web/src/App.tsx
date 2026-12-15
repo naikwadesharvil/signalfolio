@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CommandPalette,
@@ -8,10 +8,11 @@ import {
   type CommandItem,
 } from '@signalfolio/ui';
 import { AppShell } from './components/AppShell.js';
+import { AuthModal } from './components/AuthModal.js';
+import { LandingPage } from './pages/LandingPage.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
 import { ImportPage } from './pages/ImportPage.js';
-import { EditorPage } from './pages/EditorPage.js';
 import {
   AnalyticsPage,
   PortfoliosPage,
@@ -19,6 +20,10 @@ import {
   TemplatesPage,
 } from './pages/SecondaryPages.js';
 import type { AuthUser, NavDestination, OverviewPayload } from './types.js';
+
+const LazyEditorPage = lazy(() =>
+  import('./pages/EditorPage.js').then((m) => ({ default: m.EditorPage })),
+);
 
 interface MePayload {
   user: AuthUser | null;
@@ -31,6 +36,9 @@ function WorkspaceApp() {
   const { pushToast } = useToast();
   const [me, setMe] = useState<MePayload | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+
   const [activeNav, setActiveNav] = useState<NavDestination>('overview');
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -39,21 +47,13 @@ function WorkspaceApp() {
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
 
-  // Auth form state
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
   const loadMe = useCallback(async () => {
     try {
       const res = await fetch('/api/auth/me', { credentials: 'include' });
       const data = (await res.json()) as MePayload;
       setMe(data);
     } catch {
-      setStatusMsg('Could not reach API server.');
+      // keep unauthenticated
     } finally {
       setAuthLoading(false);
     }
@@ -85,55 +85,25 @@ function WorkspaceApp() {
   }, [me?.user, loadOverview]);
 
   async function handleDemoLogin() {
-    setSubmitting(true);
-    setStatusMsg(null);
     try {
       const res = await fetch('/api/auth/demo', { method: 'POST', credentials: 'include' });
       if (!res.ok) throw new Error('Demo login failed');
       await loadMe();
+      setAuthModalOpen(false);
       pushToast({ title: 'Signed in as Demo account', tone: 'ok' });
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Demo login failed');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleAuthSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setStatusMsg(null);
-    try {
-      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const body =
-        mode === 'login'
-          ? { email, password }
-          : { email, password, name, intakeRole: 'developer' };
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body),
-      });
-      const json = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        throw new Error(json.message ?? json.error ?? 'Authentication failed');
-      }
-      await loadMe();
       pushToast({
-        title: mode === 'login' ? 'Signed in' : 'Account created',
-        tone: 'ok',
+        title: 'Demo login failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
       });
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Authentication failed');
-    } finally {
-      setSubmitting(false);
     }
   }
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     setOverview(null);
+    setEditingPortfolioId(null);
     await loadMe();
     pushToast({ title: 'Signed out', tone: 'info' });
   }
@@ -145,14 +115,20 @@ function WorkspaceApp() {
         group: 'Go',
         label: 'Overview dashboard',
         shortcut: 'G O',
-        onSelect: () => setActiveNav('overview'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('overview');
+        },
       },
       {
         id: 'nav-portfolios',
         group: 'Go',
         label: 'Portfolios',
         shortcut: 'G P',
-        onSelect: () => setActiveNav('portfolios'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('portfolios');
+        },
       },
       {
         id: 'nav-career',
@@ -160,7 +136,10 @@ function WorkspaceApp() {
         label: 'Career Profile · Resume Studio',
         shortcut: 'G C',
         keywords: ['resume', 'experience', 'projects', 'skills'],
-        onSelect: () => setActiveNav('career-profile'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('career-profile');
+        },
       },
       {
         id: 'nav-import',
@@ -168,28 +147,40 @@ function WorkspaceApp() {
         label: 'Import Resume (PDF, DOCX, GitHub)',
         shortcut: 'G I',
         keywords: ['upload', 'pdf', 'docx', 'github', 'review'],
-        onSelect: () => setActiveNav('import'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('import');
+        },
       },
       {
         id: 'nav-templates',
         group: 'Go',
         label: '3D Templates gallery',
         shortcut: 'G T',
-        onSelect: () => setActiveNav('templates'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('templates');
+        },
       },
       {
         id: 'nav-analytics',
         group: 'Go',
         label: 'Analytics',
         shortcut: 'G A',
-        onSelect: () => setActiveNav('analytics'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('analytics');
+        },
       },
       {
         id: 'nav-settings',
         group: 'Go',
         label: 'Account & export settings',
         shortcut: 'G S',
-        onSelect: () => setActiveNav('settings'),
+        onSelect: () => {
+          setEditingPortfolioId(null);
+          setActiveNav('settings');
+        },
       },
       {
         id: 'act-export-json',
@@ -216,120 +207,26 @@ function WorkspaceApp() {
 
   if (!me?.user) {
     return (
-      <div
-        className="min-h-screen flex items-center justify-center p-6"
-        style={{ backgroundColor: DESIGN_TOKENS.bg, color: DESIGN_TOKENS.text }}
-      >
-        <main className="w-full max-w-md hairline-card rounded-2xl p-8 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: DESIGN_TOKENS.signal }}
-              />
-              <span className="font-mono-data text-xs uppercase tracking-widest text-[var(--text-muted)]">
-                SignalFolio
-              </span>
-            </div>
-            <span className="font-mono-data text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
-              Obsidian & Signal
-            </span>
-          </div>
-
-          <div className="space-y-5">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">
-                Your career,{' '}
-                <span className="font-editorial font-normal text-[var(--signal)]">rendered.</span>
-              </h1>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Sign in with email or launch the pre-seeded demo workspace.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-opacity disabled:opacity-60"
-              style={{
-                backgroundColor: DESIGN_TOKENS.signal,
-                color: DESIGN_TOKENS.signalInk,
-              }}
-            >
-              Continue with Demo account
-            </button>
-
-            <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-              <span className="h-px flex-1 bg-[var(--border)]" />
-              <span>or</span>
-              <span className="h-px flex-1 bg-[var(--border)]" />
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-3">
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Full name</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Jordan Vance"
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--signal)]"
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--signal)]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--signal)]"
-                />
-              </div>
-              {statusMsg && (
-                <p className="text-xs text-[var(--danger)]" role="alert">
-                  {statusMsg}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-sm font-medium hover:border-[var(--signal)] transition-colors"
-              >
-                {mode === 'login' ? 'Sign in with email' : 'Create free account'}
-              </button>
-            </form>
-
-            <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-              <button
-                type="button"
-                onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-                className="hover:text-[var(--text)] underline-offset-4 hover:underline"
-              >
-                {mode === 'login' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
-              </button>
-              <span>GitHub: {me?.capabilities.githubOAuthConfigured ? 'Ready' : 'Mock mode'}</span>
-            </div>
-          </div>
-        </main>
-      </div>
+      <>
+        <LandingPage
+          onOpenAuth={(mode) => {
+            setAuthInitialMode(mode);
+            setAuthModalOpen(true);
+          }}
+          onDemoLogin={() => void handleDemoLogin()}
+        />
+        <AuthModal
+          open={authModalOpen}
+          initialMode={authInitialMode}
+          githubConfigured={Boolean(me?.capabilities.githubOAuthConfigured)}
+          onClose={() => setAuthModalOpen(false)}
+          onAuthenticated={async () => {
+            await loadMe();
+            setAuthModalOpen(false);
+            pushToast({ title: 'Welcome to SignalFolio', tone: 'ok' });
+          }}
+        />
+      </>
     );
   }
 
@@ -358,12 +255,20 @@ function WorkspaceApp() {
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           >
             {editingPortfolioId ? (
-              <EditorPage
-                portfolioId={editingPortfolioId}
-                careerProfile={overview?.careerProfile?.doc ?? null}
-                onBack={() => setEditingPortfolioId(null)}
-                onUpdated={loadOverview}
-              />
+              <Suspense
+                fallback={
+                  <div className="h-[540px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
+                    Loading portfolio editor...
+                  </div>
+                }
+              >
+                <LazyEditorPage
+                  portfolioId={editingPortfolioId}
+                  careerProfile={overview?.careerProfile?.doc ?? null}
+                  onBack={() => setEditingPortfolioId(null)}
+                  onUpdated={loadOverview}
+                />
+              </Suspense>
             ) : (
               <>
                 {activeNav === 'overview' && (

@@ -1,0 +1,158 @@
+import { z } from 'zod';
+import { ProvenanceEntrySchema } from './provenance.js';
+
+export const SCHEMA_VERSION = '1.0.0' as const;
+
+export const SocialLinkSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).max(60),
+  url: z.string().url(),
+  kind: z.enum(['github', 'linkedin', 'website', 'x', 'dribbble', 'other']).default('other'),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type SocialLink = z.infer<typeof SocialLinkSchema>;
+
+export const HighlightItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1).max(500),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type HighlightItem = z.infer<typeof HighlightItemSchema>;
+
+export const ExperienceItemSchema = z.object({
+  id: z.string().min(1),
+  company: z.string().min(1).max(120),
+  role: z.string().min(1).max(120),
+  location: z.string().max(120).optional(),
+  startDate: z.string().min(1).max(40),
+  endDate: z.string().max(40).optional(),
+  current: z.boolean().default(false),
+  summary: z.string().max(800).optional(),
+  highlights: z.array(HighlightItemSchema).default([]),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type ExperienceItem = z.infer<typeof ExperienceItemSchema>;
+
+export const EducationItemSchema = z.object({
+  id: z.string().min(1),
+  institution: z.string().min(1).max(140),
+  degree: z.string().min(1).max(120),
+  field: z.string().max(120).optional(),
+  startDate: z.string().max(40).optional(),
+  endDate: z.string().max(40).optional(),
+  gpa: z.string().max(20).optional(),
+  highlights: z.array(HighlightItemSchema).default([]),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type EducationItem = z.infer<typeof EducationItemSchema>;
+
+export const ProjectMediaSchema = z.object({
+  id: z.string().min(1),
+  url: z.string().min(1),
+  alt: z.string().max(300),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+});
+
+export type ProjectMedia = z.infer<typeof ProjectMediaSchema>;
+
+export const ProjectItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  tagline: z.string().max(200).default(''),
+  description: z.string().max(1500).default(''),
+  role: z.string().max(120).optional(),
+  outcome: z.string().max(400).optional(),
+  url: z.string().url().optional().or(z.literal('')),
+  repoUrl: z.string().url().optional().or(z.literal('')),
+  techStack: z.array(z.string().min(1).max(50)).default([]),
+  highlights: z.array(HighlightItemSchema).default([]),
+  media: z.array(ProjectMediaSchema).default([]),
+  featured: z.boolean().default(false),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type ProjectItem = z.infer<typeof ProjectItemSchema>;
+
+export const SkillItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(60),
+  category: z.string().max(60).optional(),
+  level: z.enum(['core', 'proficient', 'familiar']).default('proficient'),
+  evidenceIds: z.array(z.string()).default([]),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type SkillItem = z.infer<typeof SkillItemSchema>;
+
+export const AwardItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(140),
+  issuer: z.string().max(120).default(''),
+  date: z.string().max(40).optional(),
+  summary: z.string().max(500).optional(),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type AwardItem = z.infer<typeof AwardItemSchema>;
+
+export const JournalEntrySchema = z.object({
+  id: z.string().min(1),
+  date: z.string().min(1),
+  prompt: z.string().min(1),
+  entry: z.string().min(1).max(2000),
+  promotedToProfile: z.boolean().default(false),
+});
+
+export type JournalEntry = z.infer<typeof JournalEntrySchema>;
+
+export const CareerBasicsSchema = z.object({
+  name: z.string().min(1).max(120),
+  headline: z.string().max(200).default(''),
+  summary: z.string().max(2000).default(''),
+  email: z.string().email().optional().or(z.literal('')),
+  phone: z.string().max(40).optional(),
+  location: z.string().max(120).optional(),
+  website: z.string().url().optional().or(z.literal('')),
+  links: z.array(SocialLinkSchema).default([]),
+  provenance: z.array(ProvenanceEntrySchema).default([]),
+});
+
+export type CareerBasics = z.infer<typeof CareerBasicsSchema>;
+
+export const CareerProfileDocSchema = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
+  basics: CareerBasicsSchema,
+  experience: z.array(ExperienceItemSchema).default([]),
+  education: z.array(EducationItemSchema).default([]),
+  projects: z.array(ProjectItemSchema).default([]),
+  skills: z.array(SkillItemSchema).default([]),
+  awards: z.array(AwardItemSchema).default([]),
+  journal: z.array(JournalEntrySchema).default([]),
+});
+
+export type CareerProfileDoc = z.infer<typeof CareerProfileDocSchema>;
+
+export function createEmptyCareerProfile(name = 'New Candidate', email = ''): CareerProfileDoc {
+  return CareerProfileDocSchema.parse({
+    schemaVersion: SCHEMA_VERSION,
+    basics: {
+      name,
+      headline: '',
+      summary: '',
+      email,
+      links: [],
+      provenance: [],
+    },
+    experience: [],
+    education: [],
+    projects: [],
+    skills: [],
+    awards: [],
+    journal: [],
+  });
+}

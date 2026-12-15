@@ -5,14 +5,29 @@ import type { DatabaseContext } from './db/client.js';
 import { systemMeta } from './db/schema.js';
 import type { StorageAdapter } from './storage/adapter.js';
 import { SCHEMA_VERSION } from '@signalfolio/schema';
+import {
+  AuthRequiredError,
+  createSessionMiddleware,
+  type AppEnv,
+} from './auth/middleware.js';
+import { createAuthRoutes } from './auth/routes.js';
+import { createProtectedRoutes } from './routes/protected.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
   storage: StorageAdapter;
 }
 
-export function createApp({ dbCtx, storage }: AppDeps): Hono {
-  const app = new Hono();
+export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+
+  app.onError((err, c) => {
+    if (err instanceof AuthRequiredError) {
+      return c.json({ error: 'unauthorized', message: err.message }, 401);
+    }
+    console.error('Unhandled API error:', err);
+    return c.json({ error: 'internal_error' }, 500);
+  });
 
   app.use(
     '/api/*',
@@ -21,6 +36,8 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono {
       credentials: true,
     }),
   );
+
+  app.use('/api/*', createSessionMiddleware(dbCtx));
 
   app.get('/api/health', async (c) => {
     const rows = await dbCtx.db
@@ -46,6 +63,9 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.route('/api/auth', createAuthRoutes(dbCtx));
+  app.route('/api', createProtectedRoutes(dbCtx));
 
   return app;
 }

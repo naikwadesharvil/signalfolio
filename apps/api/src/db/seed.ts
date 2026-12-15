@@ -1,34 +1,697 @@
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { createDatabase } from './client.js';
-import { systemMeta } from './schema.js';
+import {
+  CareerProfileDocSchema,
+  SCHEMA_VERSION,
+  createDefaultPortfolioDoc,
+  makeProvenance,
+  type CareerProfileDoc,
+  type TemplateKey,
+} from '@signalfolio/schema';
+import { createDatabase, type DatabaseContext } from './client.js';
+import {
+  analyticsDaily,
+  careerProfileRevisions,
+  careerProfiles,
+  portfolioSnapshots,
+  portfolios,
+  profiles,
+  systemMeta,
+  templates,
+  users,
+} from './schema.js';
+import { hashPassword } from '../auth/crypto.js';
+
+function buildJordanProfile(): CareerProfileDoc {
+  const imp = makeProvenance('imported', { ref: 'jordan-resume.pdf', confidence: 0.96 });
+  const gh = makeProvenance('github', { ref: 'github.com/jordan-vance-synth', confidence: 1 });
+  return CareerProfileDocSchema.parse({
+    schemaVersion: SCHEMA_VERSION,
+    basics: {
+      name: 'Jordan Vance',
+      headline: 'Full-Stack Software Engineer · Distributed Systems & Developer Tools',
+      summary:
+        'Full-stack engineer with 5 years of experience building TypeScript web applications, low-latency ingestion pipelines, and PostgreSQL-backed developer tools.',
+      email: 'jordan.vance@example.invalid',
+      location: 'Seattle, WA',
+      website: 'https://jordan-vance.example.invalid',
+      links: [
+        {
+          id: 'link-gh',
+          label: 'GitHub',
+          url: 'https://github.com/jordan-vance-synth',
+          kind: 'github',
+          provenance: gh,
+        },
+        {
+          id: 'link-web',
+          label: 'Website',
+          url: 'https://jordan-vance.example.invalid',
+          kind: 'website',
+          provenance: imp,
+        },
+      ],
+      provenance: imp,
+    },
+    experience: [
+      {
+        id: 'exp-northwind',
+        company: 'Northwind Telemetry',
+        role: 'Senior Software Engineer',
+        location: 'Seattle, WA',
+        startDate: '2024-02',
+        current: true,
+        summary: 'Lead engineer on real-time telemetry ingestion and React 19 customer console.',
+        highlights: [
+          {
+            id: 'h-nw-1',
+            text: 'Rebuilt ingestion pipeline in TypeScript and PostgreSQL, reducing p95 latency from 420ms to 110ms across 18M daily events.',
+            provenance: makeProvenance('imported', {
+              ref: 'jordan-resume.pdf',
+              span: 'Rebuilt ingestion pipeline in TypeScript and PostgreSQL, reducing p95 latency from 420ms to 110ms',
+              confidence: 0.98,
+            }),
+          },
+          {
+            id: 'h-nw-2',
+            text: 'Led migration of customer dashboard to React 19 and Vite, cutting initial JS bundle size by 38%.',
+            provenance: imp,
+          },
+          {
+            id: 'h-nw-3',
+            text: 'Mentored 3 junior engineers and authored internal Zod API schema contract guidelines.',
+            provenance: imp,
+          },
+        ],
+        provenance: imp,
+      },
+      {
+        id: 'exp-harbor',
+        company: 'Harbor Cloud Systems',
+        role: 'Software Engineer',
+        location: 'Seattle, WA',
+        startDate: '2021-06',
+        endDate: '2024-01',
+        current: false,
+        highlights: [
+          {
+            id: 'h-hb-1',
+            text: 'Built role-based access control and audit logging for 1,200+ enterprise workspaces using Node.js and PostgreSQL.',
+            provenance: imp,
+          },
+          {
+            id: 'h-hb-2',
+            text: 'Designed automated schema validation tests that caught 14 breaking contract changes prior to release.',
+            provenance: imp,
+          },
+        ],
+        provenance: imp,
+      },
+    ],
+    education: [
+      {
+        id: 'edu-cascade',
+        institution: 'Cascade State University',
+        degree: 'B.S.',
+        field: 'Computer Science',
+        startDate: '2017-09',
+        endDate: '2021-05',
+        gpa: '3.82',
+        highlights: [],
+        provenance: imp,
+      },
+    ],
+    projects: [
+      {
+        id: 'proj-tracelite',
+        name: 'TraceLite',
+        tagline: 'Zero-dependency request tracer & HTML flamegraph exporter',
+        description:
+          'Open-source lightweight distributed request tracer written in TypeScript and SQLite, exporting standalone flamegraphs.',
+        role: 'Creator & Maintainer',
+        outcome: '850 GitHub stars, 12 contributors, used in 40+ CI pipelines.',
+        repoUrl: 'https://github.com/jordan-vance-synth/tracelite',
+        url: 'https://tracelite.example.invalid',
+        techStack: ['TypeScript', 'PostgreSQL', 'SQLite', 'Vite'],
+        highlights: [
+          {
+            id: 'h-tl-1',
+            text: 'Implemented zero-dependency flamegraph export to standalone HTML under 18 KB.',
+            provenance: gh,
+          },
+        ],
+        media: [],
+        featured: true,
+        provenance: gh,
+      },
+      {
+        id: 'proj-pgsentinel',
+        name: 'PgSentinel',
+        tagline: 'Row-Level Security policy verifier for CI',
+        description:
+          'Static and runtime test harness that simulates cross-tenant access across Postgres migrations.',
+        role: 'Lead Author',
+        outcome: 'Prevented 6 multi-tenant policy regressions across staging environments.',
+        repoUrl: 'https://github.com/jordan-vance-synth/pgsentinel',
+        techStack: ['PostgreSQL', 'Drizzle ORM', 'TypeScript', 'Vitest'],
+        highlights: [],
+        media: [],
+        featured: true,
+        provenance: gh,
+      },
+      {
+        id: 'proj-edgeframe',
+        name: 'EdgeFrame',
+        tagline: 'Pre-rendered static island router with strict CSP headers',
+        description:
+          'Minimal edge-ready static HTML compiler with progressive hydration and Lighthouse 98+ defaults.',
+        role: 'Author',
+        outcome: '1.1s mobile LCP on 4G throttling benchmarks.',
+        repoUrl: 'https://github.com/jordan-vance-synth/edgeframe',
+        techStack: ['Hono', 'TypeScript', 'React', 'Playwright'],
+        highlights: [],
+        media: [],
+        featured: true,
+        provenance: gh,
+      },
+    ],
+    skills: [
+      {
+        id: 'sk-ts',
+        name: 'TypeScript',
+        category: 'Languages',
+        level: 'core',
+        evidenceIds: ['exp-northwind', 'proj-tracelite', 'proj-pgsentinel', 'proj-edgeframe'],
+        provenance: imp,
+      },
+      {
+        id: 'sk-pg',
+        name: 'PostgreSQL',
+        category: 'Data',
+        level: 'core',
+        evidenceIds: ['exp-northwind', 'exp-harbor', 'proj-pgsentinel'],
+        provenance: imp,
+      },
+      {
+        id: 'sk-react',
+        name: 'React',
+        category: 'Frontend',
+        level: 'core',
+        evidenceIds: ['exp-northwind', 'proj-edgeframe'],
+        provenance: imp,
+      },
+      {
+        id: 'sk-hono',
+        name: 'Hono',
+        category: 'Backend',
+        level: 'proficient',
+        evidenceIds: ['proj-edgeframe'],
+        provenance: gh,
+      },
+      {
+        id: 'sk-drizzle',
+        name: 'Drizzle ORM',
+        category: 'Data',
+        level: 'proficient',
+        evidenceIds: ['proj-pgsentinel'],
+        provenance: gh,
+      },
+      {
+        id: 'sk-pw',
+        name: 'Playwright',
+        category: 'Quality',
+        level: 'proficient',
+        evidenceIds: ['proj-edgeframe'],
+        provenance: imp,
+      },
+    ],
+    awards: [
+      {
+        id: 'aw-1',
+        title: 'Northwind Engineering Impact Award',
+        issuer: 'Northwind Telemetry',
+        date: '2025-11',
+        summary: 'Recognized for 4x ingestion latency improvement.',
+        provenance: imp,
+      },
+    ],
+    journal: [
+      {
+        id: 'j-1',
+        date: '2026-11-15',
+        prompt: 'What did you ship or learn this month?',
+        entry: 'Shipped PGlite-backed schema contract tests that cut CI cold start by 40%.',
+        promotedToProfile: true,
+      },
+    ],
+  });
+}
+
+function buildPriyaProfile(): CareerProfileDoc {
+  const imp = makeProvenance('imported', { ref: 'priya-resume.pdf', confidence: 0.94 });
+  return CareerProfileDocSchema.parse({
+    schemaVersion: SCHEMA_VERSION,
+    basics: {
+      name: 'Priya Narayanan',
+      headline: 'Computer Engineering Student · Robotics & Interactive 3D Graphics',
+      summary:
+        'Senior Computer Engineering undergraduate building real-time WebGL telemetry tools and accessible campus software.',
+      email: 'priya.narayanan@example.invalid',
+      location: 'Austin, TX',
+      links: [
+        {
+          id: 'p-gh',
+          label: 'GitHub',
+          url: 'https://github.com/priya-n-synth',
+          kind: 'github',
+          provenance: imp,
+        },
+      ],
+      provenance: imp,
+    },
+    experience: [
+      {
+        id: 'p-exp-1',
+        company: 'Redbud Robotics',
+        role: 'Software Engineering Intern',
+        location: 'Austin, TX',
+        startDate: '2026-05',
+        endDate: '2026-08',
+        current: false,
+        highlights: [
+          {
+            id: 'p-h-1',
+            text: 'Built browser-based 60Hz robot telemetry replay viewer in React Three Fiber, cutting frame drops by 45% using instanced meshes.',
+            provenance: imp,
+          },
+        ],
+        provenance: imp,
+      },
+    ],
+    education: [
+      {
+        id: 'p-edu-1',
+        institution: 'Lone Star Institute of Technology',
+        degree: 'B.S.',
+        field: 'Computer Engineering',
+        startDate: '2023-09',
+        endDate: '2027-05',
+        gpa: '3.84',
+        highlights: [],
+        provenance: imp,
+      },
+    ],
+    projects: [
+      {
+        id: 'p-proj-1',
+        name: 'CampusRoute',
+        tagline: 'Accessible campus wayfinding web app',
+        description: 'Step-free pathfinding used by 400+ students during orientation week.',
+        outcome: '400+ active student users; Hackathon 1st Place.',
+        repoUrl: 'https://github.com/priya-n-synth/campusroute',
+        techStack: ['React', 'TypeScript', 'Three.js'],
+        featured: true,
+        provenance: imp,
+      },
+      {
+        id: 'p-proj-2',
+        name: 'MeshAudit CLI',
+        tagline: 'CI triangle and texture budget checker',
+        description: 'Validates glTF triangle caps and texture compression in pull requests.',
+        outcome: 'Catches oversized assets prior to merge across 3 lab repos.',
+        repoUrl: 'https://github.com/priya-n-synth/meshaudit',
+        techStack: ['TypeScript', 'Node.js', 'Three.js'],
+        featured: true,
+        provenance: imp,
+      },
+    ],
+    skills: [
+      {
+        id: 'p-sk-1',
+        name: 'React Three Fiber',
+        category: '3D',
+        level: 'core',
+        evidenceIds: ['p-exp-1', 'p-proj-1'],
+        provenance: imp,
+      },
+      {
+        id: 'p-sk-2',
+        name: 'TypeScript',
+        category: 'Languages',
+        level: 'core',
+        evidenceIds: ['p-proj-1', 'p-proj-2'],
+        provenance: imp,
+      },
+      {
+        id: 'p-sk-3',
+        name: 'C++',
+        category: 'Systems',
+        level: 'proficient',
+        evidenceIds: ['p-edu-1'],
+        provenance: imp,
+      },
+    ],
+    awards: [],
+    journal: [],
+  });
+}
+
+function buildMateoProfile(): CareerProfileDoc {
+  const imp = makeProvenance('imported', { ref: 'mateo-cv.docx', confidence: 0.95 });
+  return CareerProfileDocSchema.parse({
+    schemaVersion: SCHEMA_VERSION,
+    basics: {
+      name: 'Mateo Delgado',
+      headline: 'Staff Product Designer · Design Systems & Spatial Interfaces',
+      summary:
+        'Product designer with 6 years shipping tokenized, WCAG AA accessible developer tools and print-grade workflows.',
+      email: 'mateo.delgado@example.invalid',
+      location: 'Portland, OR',
+      website: 'https://mateodelgado.example.invalid',
+      links: [
+        {
+          id: 'm-web',
+          label: 'Portfolio',
+          url: 'https://mateodelgado.example.invalid',
+          kind: 'website',
+          provenance: imp,
+        },
+      ],
+      provenance: imp,
+    },
+    experience: [
+      {
+        id: 'm-exp-1',
+        company: 'Quarry Design Tools',
+        role: 'Staff Product Designer',
+        location: 'Portland, OR',
+        startDate: '2023-03',
+        current: true,
+        highlights: [
+          {
+            id: 'm-h-1',
+            text: 'Architected tokenized dark-first design system (42 WCAG AA components) adopted across 4 squads.',
+            provenance: imp,
+          },
+          {
+            id: 'm-h-2',
+            text: 'Redesigned onboarding flow, lifting 10-minute first-publish activation from 31% to 54%.',
+            provenance: imp,
+          },
+        ],
+        provenance: imp,
+      },
+    ],
+    education: [
+      {
+        id: 'm-edu-1',
+        institution: 'Pacific Northwest College of Art',
+        degree: 'B.F.A.',
+        field: 'Communication Design',
+        startDate: '2016-09',
+        endDate: '2020-05',
+        highlights: [],
+        provenance: imp,
+      },
+    ],
+    projects: [
+      {
+        id: 'm-proj-1',
+        name: 'Quarry Canvas Inspector',
+        tagline: 'Keyboard-first command palette & property inspector',
+        description: 'Cut average property-editing clicks by 40% via structured command shortcuts.',
+        outcome: '40% fewer interaction clicks across daily design tasks.',
+        url: 'https://quarry-inspector.example.invalid',
+        techStack: ['Design Systems', 'WCAG AA', 'Framer Motion'],
+        featured: true,
+        provenance: imp,
+      },
+      {
+        id: 'm-proj-2',
+        name: 'PaperTrail Export',
+        tagline: 'Unified web & print CSS token pipeline',
+        description: 'Ensures dark-mode portfolios render as crisp single-column recruiter documents.',
+        outcome: 'Adopted by 90,000+ monthly active users.',
+        url: 'https://papertrail.example.invalid',
+        techStack: ['CSS Tokens', 'Typography', 'Print CSS'],
+        featured: true,
+        provenance: imp,
+      },
+    ],
+    skills: [
+      {
+        id: 'm-sk-1',
+        name: 'Design Systems',
+        category: 'Design',
+        level: 'core',
+        evidenceIds: ['m-exp-1', 'm-proj-1'],
+        provenance: imp,
+      },
+      {
+        id: 'm-sk-2',
+        name: 'WCAG AA Accessibility',
+        category: 'Quality',
+        level: 'core',
+        evidenceIds: ['m-exp-1'],
+        provenance: imp,
+      },
+    ],
+    awards: [],
+    journal: [],
+  });
+}
+
+export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
+  const existingUsers = await dbCtx.db.select().from(users).limit(1);
+  if (existingUsers.length > 0) {
+    return;
+  }
+
+  // 1. Seed templates
+  const templateRows = [
+    {
+      key: 'constellation',
+      name: 'Constellation',
+      version: '1.0.0',
+      kind: '3d',
+      minPlan: 'free',
+      isActive: true,
+      configSchema: { description: 'Skills as stars sized by evidence; hovering lights up linked projects.' },
+    },
+    {
+      key: 'path',
+      name: 'Path',
+      version: '1.0.0',
+      kind: '3d',
+      minPlan: 'free',
+      isActive: true,
+      configSchema: { description: 'Career timeline rendered as a navigable spatial route with role landmarks.' },
+    },
+    {
+      key: 'gallery',
+      name: 'Gallery',
+      version: '1.0.0',
+      kind: '3d',
+      minPlan: 'pro',
+      isActive: true,
+      configSchema: { description: 'Projects staged as framed architectural obsidian rooms sized by impact.' },
+    },
+  ];
+
+  const insertedTemplates = new Map<TemplateKey, string>();
+  for (const tpl of templateRows) {
+    const [row] = await dbCtx.db.insert(templates).values(tpl).returning();
+    if (row) {
+      insertedTemplates.set(tpl.key as TemplateKey, row.id);
+    }
+  }
+
+  // 2. Seed Demo + 2 synthetic users
+  const seedSpecs: Array<{
+    email: string;
+    password: string;
+    handle: string;
+    subdomain: string;
+    isDemo: boolean;
+    plan: string;
+    intakeRole: string;
+    templateKey: TemplateKey;
+    profile: CareerProfileDoc;
+  }> = [
+    {
+      email: 'demo@signalfolio.local',
+      password: 'DemoPass2026!',
+      handle: 'demo',
+      subdomain: 'demo',
+      isDemo: true,
+      plan: 'pro',
+      intakeRole: 'developer',
+      templateKey: 'constellation',
+      profile: buildJordanProfile(),
+    },
+    {
+      email: 'priya@example.invalid',
+      password: 'SynthPass2026!',
+      handle: 'priya',
+      subdomain: 'priya',
+      isDemo: false,
+      plan: 'free',
+      intakeRole: 'student',
+      templateKey: 'path',
+      profile: buildPriyaProfile(),
+    },
+    {
+      email: 'mateo@example.invalid',
+      password: 'SynthPass2026!',
+      handle: 'mateo',
+      subdomain: 'mateo',
+      isDemo: false,
+      plan: 'pro',
+      intakeRole: 'designer',
+      templateKey: 'gallery',
+      profile: buildMateoProfile(),
+    },
+  ];
+
+  for (const spec of seedSpecs) {
+    const [u] = await dbCtx.db
+      .insert(users)
+      .values({
+        email: spec.email,
+        passwordHash: hashPassword(spec.password),
+        name: spec.profile.basics.name,
+        isDemo: spec.isDemo,
+      })
+      .returning();
+
+    if (!u) continue;
+
+    await dbCtx.db.insert(profiles).values({
+      userId: u.id,
+      handle: spec.handle,
+      displayName: spec.profile.basics.name,
+      plan: spec.plan,
+      intakeRole: spec.intakeRole,
+    });
+
+    const [cp] = await dbCtx.db
+      .insert(careerProfiles)
+      .values({
+        userId: u.id,
+        doc: spec.profile,
+        schemaVersion: SCHEMA_VERSION,
+        reviewedAt: new Date(),
+      })
+      .returning();
+
+    if (!cp) continue;
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: cp.id,
+      userId: u.id,
+      doc: spec.profile,
+      source: 'import',
+    });
+
+    const pDoc = createDefaultPortfolioDoc(`${spec.profile.basics.name}`, spec.templateKey);
+    const [port] = await dbCtx.db
+      .insert(portfolios)
+      .values({
+        userId: u.id,
+        careerProfileId: cp.id,
+        title: `${spec.profile.basics.name}`,
+        subdomain: spec.subdomain,
+        templateId: insertedTemplates.get(spec.templateKey) ?? null,
+        draftDoc: pDoc,
+        settings: { qualityOverride: 'auto', enable3D: true },
+        status: 'published',
+      })
+      .returning();
+
+    if (port) {
+      const [snap] = await dbCtx.db
+        .insert(portfolioSnapshots)
+        .values({
+          portfolioId: port.id,
+          userId: u.id,
+          version: 1,
+          doc: pDoc,
+          renderManifest: {
+            subdomain: spec.subdomain,
+            templateKey: spec.templateKey,
+            profileSnapshot: spec.profile,
+          },
+        })
+        .returning();
+
+      if (snap) {
+        await dbCtx.db
+          .update(portfolios)
+          .set({ currentSnapshotId: snap.id })
+          .where(eq(portfolios.id, port.id));
+      }
+
+      // Seed initial privacy-friendly analytics rollup for demo user
+      if (spec.isDemo) {
+        const today = new Date();
+        for (let i = 6; i >= 0; i -= 1) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const isoDate = d.toISOString().slice(0, 10);
+          await dbCtx.db.insert(analyticsDaily).values({
+            portfolioId: port.id,
+            userId: u.id,
+            date: isoDate,
+            views: 12 + (6 - i) * 5,
+            approxUniques: 9 + (6 - i) * 3,
+            referrers: {
+              'github.com': 4 + (6 - i),
+              direct: 5 + (6 - i) * 2,
+              'linkedin.com': 3 + (6 - i),
+            },
+            linkViews: {
+              'Recruiter General': 7 + (6 - i) * 2,
+              'Northwind Staff Role': 5 + (6 - i),
+            },
+            sectionViews: {
+              hero: 12 + (6 - i) * 4,
+              projects: 10 + (6 - i) * 3,
+              experience: 8 + (6 - i) * 2,
+              skills: 6 + (6 - i),
+            },
+          });
+        }
+      }
+    }
+  }
+
+  // Update seed_version marker
+  const existingMeta = await dbCtx.db
+    .select()
+    .from(systemMeta)
+    .where(eq(systemMeta.key, 'seed_version'));
+  if (existingMeta.length === 0) {
+    await dbCtx.db.insert(systemMeta).values({ key: 'seed_version', value: 'phase-A1' });
+  } else {
+    await dbCtx.db
+      .update(systemMeta)
+      .set({ value: 'phase-A1', updatedAt: new Date() })
+      .where(eq(systemMeta.key, 'seed_version'));
+  }
+}
 
 export async function runSeed(pgliteDir?: string): Promise<void> {
   const dir = pgliteDir ?? process.env.PGLITE_DIR ?? path.resolve(process.cwd(), '../../.data/pglite');
   const ctx = await createDatabase(dir);
   try {
-    const existing = await ctx.db
-      .select()
-      .from(systemMeta)
-      .where(eq(systemMeta.key, 'seed_version'));
-    if (existing.length === 0) {
-      await ctx.db.insert(systemMeta).values({
-        key: 'seed_version',
-        value: 'phase-A0',
-      });
-    } else {
-      await ctx.db
-        .update(systemMeta)
-        .set({ value: 'phase-A0', updatedAt: new Date() })
-        .where(eq(systemMeta.key, 'seed_version'));
-    }
-    console.log('Seed completed (phase-A0).');
+    await ensureSeeded(ctx);
+    console.log('Seed completed (phase-A1).');
   } finally {
     await ctx.close();
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('seed.ts')) {
+if (process.argv[1]?.endsWith('seed.ts')) {
   runSeed().catch((err) => {
     console.error('Seed failed:', err);
     process.exit(1);

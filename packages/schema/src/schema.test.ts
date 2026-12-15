@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CareerProfileDocSchema,
+  PortfolioDocSchema,
+  createDefaultPortfolioDoc,
+  createEmptyCareerProfile,
+  fromJsonResume,
+  makeProvenance,
+  toJsonResume,
+} from './index.js';
+
+describe('@signalfolio/schema', () => {
+  it('validates CareerProfileDoc and round-trips through JSON Resume', () => {
+    const profile = CareerProfileDocSchema.parse({
+      ...createEmptyCareerProfile('Jordan Vance', 'jordan.vance@example.invalid'),
+      basics: {
+        name: 'Jordan Vance',
+        headline: 'Full-Stack Software Engineer',
+        summary: 'Builds TypeScript web applications and Postgres developer tools.',
+        email: 'jordan.vance@example.invalid',
+        location: 'Seattle, WA',
+        website: 'https://jordan-vance.example.invalid',
+        links: [
+          {
+            id: 'link-gh',
+            label: 'GitHub',
+            url: 'https://github.com/jordan-vance-synth',
+            kind: 'github',
+            provenance: makeProvenance('typed'),
+          },
+        ],
+        provenance: makeProvenance('typed'),
+      },
+      experience: [
+        {
+          id: 'exp-1',
+          company: 'Northwind Telemetry',
+          role: 'Senior Software Engineer',
+          startDate: '2024-01',
+          current: true,
+          highlights: [
+            {
+              id: 'h-1',
+              text: 'Reduced p95 ingestion latency from 420ms to 110ms.',
+              provenance: makeProvenance('imported', { span: 'line 11' }),
+            },
+          ],
+          provenance: makeProvenance('imported'),
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'TraceLite',
+          tagline: 'Lightweight TypeScript request tracer',
+          description: 'Zero-dependency flamegraph export to standalone HTML.',
+          role: 'Author',
+          outcome: '850 GitHub stars and 12 community contributors',
+          repoUrl: 'https://github.com/jordan-vance-synth/tracelite',
+          techStack: ['TypeScript', 'SQLite'],
+          featured: true,
+          provenance: makeProvenance('github'),
+        },
+      ],
+      skills: [
+        {
+          id: 'skill-1',
+          name: 'TypeScript',
+          category: 'Languages',
+          level: 'core',
+          evidenceIds: ['proj-1', 'exp-1'],
+          provenance: makeProvenance('imported'),
+        },
+      ],
+    });
+
+    const jsonResume = toJsonResume(profile);
+    expect(jsonResume.basics.name).toBe('Jordan Vance');
+    expect(jsonResume.work?.[0]?.name).toBe('Northwind Telemetry');
+    expect(jsonResume.projects?.[0]?.name).toBe('TraceLite');
+
+    const roundTripped = fromJsonResume(jsonResume);
+    expect(roundTripped.basics.name).toBe('Jordan Vance');
+    expect(roundTripped.basics.headline).toBe('Full-Stack Software Engineer');
+    expect(roundTripped.experience[0]?.company).toBe('Northwind Telemetry');
+    expect(roundTripped.experience[0]?.highlights[0]?.text).toContain('420ms to 110ms');
+    expect(roundTripped.projects[0]?.name).toBe('TraceLite');
+    expect(roundTripped.skills[0]?.name).toBe('TypeScript');
+  });
+
+  it('rejects malformed portfolio documents', () => {
+    expect(() =>
+      PortfolioDocSchema.parse({
+        title: '',
+        templateKey: 'unknown-template',
+      }),
+    ).toThrow();
+
+    const valid = createDefaultPortfolioDoc('Jordan Vance Portfolio');
+    expect(valid.sections.length).toBeGreaterThanOrEqual(6);
+    expect(valid.defaultMode).toBe('recruiter');
+  });
+});

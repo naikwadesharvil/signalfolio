@@ -2,10 +2,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { createDatabase } from './db/client.js';
-import { systemMeta } from './db/schema.js';
+import { ensureSeeded } from './db/seed.js';
 import { LocalStorageAdapter } from './storage/adapter.js';
 import { createApp } from './app.js';
-import { eq } from 'drizzle-orm';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../../../');
@@ -16,13 +15,7 @@ const storageDir = process.env.STORAGE_DIR ?? path.join(repoRoot, '.data', 'stor
 
 async function main() {
   const dbCtx = await createDatabase(pgliteDir);
-  const existing = await dbCtx.db
-    .select()
-    .from(systemMeta)
-    .where(eq(systemMeta.key, 'seed_version'));
-  if (existing.length === 0) {
-    await dbCtx.db.insert(systemMeta).values({ key: 'seed_version', value: 'phase-A0' });
-  }
+  await ensureSeeded(dbCtx);
 
   const storage = new LocalStorageAdapter(storageDir);
   const app = createApp({ dbCtx, storage });

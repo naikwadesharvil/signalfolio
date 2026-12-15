@@ -25,7 +25,6 @@ import {
   Laptop,
   Link2,
   Rocket,
-  RotateCcw,
   Smartphone,
   Tablet,
   Trash2,
@@ -38,6 +37,7 @@ import {
 import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
 import { ClaimsLedgerPanel } from '../components/ClaimsLedgerPanel.js';
 import { HealthScorePanel } from '../components/HealthScorePanel.js';
+import { VersionHistoryModal } from '../components/VersionHistoryModal.js';
 import type { PortfolioRow } from '../types.js';
 
 interface SnapshotRow {
@@ -1215,37 +1215,16 @@ export function EditorPage({
       </div>
 
       {showSnapshots && (
-        <div className="hairline-card rounded-xl p-4 space-y-2">
-          <div className="text-xs font-medium text-[var(--text-muted)]">
-            Immutable Published Snapshots
-          </div>
-          {snapshots.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)]">No snapshots published yet.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {snapshots.map((snap) => (
-                <div
-                  key={snap.id}
-                  className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs"
-                >
-                  <span className="font-mono-data text-[var(--signal)]">v{snap.version}</span>
-                  <span className="text-[var(--text-muted)]">{snap.doc.title}</span>
-                  {portfolio.currentSnapshotId === snap.id ? (
-                    <span className="font-mono-data text-[10px] text-[var(--ok)]">LIVE</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleRollback(snap.id)}
-                      className="inline-flex items-center gap-1 text-[var(--cool)] hover:underline"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Rollback
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <VersionHistoryModal
+          snapshots={snapshots}
+          currentSnapshotId={portfolio.currentSnapshotId}
+          currentDraftDoc={doc}
+          onRollback={async (snapshotId) => {
+            await handleRollback(snapshotId);
+            setShowSnapshots(false);
+          }}
+          onClose={() => setShowSnapshots(false)}
+        />
       )}
 
       {/* Pre-Publish Checklist Modal */}

@@ -4,6 +4,7 @@ import {
   PortfolioDocSchema,
   createDefaultPortfolioDoc,
   createEmptyCareerProfile,
+  diffPortfolioDocs,
   fromJsonResume,
   makeProvenance,
   toJsonResume,
@@ -99,5 +100,28 @@ describe('@signalfolio/schema', () => {
     const valid = createDefaultPortfolioDoc('Jordan Vance Portfolio');
     expect(valid.sections.length).toBeGreaterThanOrEqual(6);
     expect(valid.defaultMode).toBe('recruiter');
+  });
+
+  it('computes field-level portfolio diffs across theme, sections, SEO, and claims', () => {
+    const base = createDefaultPortfolioDoc('Jordan Vance', 'constellation');
+    const next = structuredClone(base);
+    next.templateKey = 'gallery';
+    next.palette = 'electric-cool';
+    next.seo = { title: 'Jordan — Systems', description: 'Latency and telemetry engineering work.' };
+    next.sections[1]!.visible = false;
+    next.claims.push({
+      id: 'c1',
+      section: 'projects',
+      fieldPath: 'projects[0].outcome',
+      text: 'Cut p95 by 40%',
+      status: 'supported',
+    });
+
+    const diffs = diffPortfolioDocs(base, next);
+    expect(diffs.some((d) => d.field === 'templateKey' && d.before === 'constellation' && d.after === 'gallery')).toBe(true);
+    expect(diffs.some((d) => d.field === 'palette' && d.after === 'electric-cool')).toBe(true);
+    expect(diffs.some((d) => d.field === 'seo.title')).toBe(true);
+    expect(diffs.some((d) => d.field.endsWith('.visible') && d.before === 'Visible' && d.after === 'Hidden')).toBe(true);
+    expect(diffs.some((d) => d.field === 'claims')).toBe(true);
   });
 });

@@ -529,9 +529,25 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
       ? `<script defer>
           (function(){
             try {
-              var payload = JSON.stringify({ mode: ${JSON.stringify(activeMode)}, token: ${JSON.stringify(opts.shareToken ?? null)}, referrer: document.referrer || 'direct' });
-              if (navigator.sendBeacon) { navigator.sendBeacon(${JSON.stringify(opts.analyticsEndpoint)}, payload); }
-              else { fetch(${JSON.stringify(opts.analyticsEndpoint)}, { method: 'POST', body: payload, keepalive: true }); }
+              var ep = ${JSON.stringify(opts.analyticsEndpoint)};
+              var send = function(extra){
+                var payload = JSON.stringify(Object.assign({ mode: ${JSON.stringify(activeMode)}, token: ${JSON.stringify(opts.shareToken ?? null)}, referrer: document.referrer || 'direct' }, extra || {}));
+                if (navigator.sendBeacon) { navigator.sendBeacon(ep, payload); }
+                else { fetch(ep, { method: 'POST', body: payload, keepalive: true }); }
+              };
+              send();
+              if ('IntersectionObserver' in window) {
+                var seen = {};
+                var obs = new IntersectionObserver(function(entries){
+                  entries.forEach(function(e){
+                    if (e.isIntersecting && e.target.id && !seen[e.target.id]) {
+                      seen[e.target.id] = 1;
+                      send({ section: e.target.id });
+                    }
+                  });
+                }, { threshold: 0.4 });
+                document.querySelectorAll('main section[id]').forEach(function(el){ obs.observe(el); });
+              }
             } catch (e) {}
           })();
         </script>`

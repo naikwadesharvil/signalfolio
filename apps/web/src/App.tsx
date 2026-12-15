@@ -13,8 +13,8 @@ import { LandingPage } from './pages/LandingPage.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
 import { ImportPage } from './pages/ImportPage.js';
+import { AnalyticsPage } from './pages/AnalyticsPage.js';
 import {
-  AnalyticsPage,
   PortfoliosPage,
   SettingsPage,
   TemplatesPage,

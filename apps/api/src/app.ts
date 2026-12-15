@@ -18,6 +18,7 @@ import { createAiRoutes } from './ai/routes.js';
 import { createShareLinkRoutes } from './routes/share-links.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createTailoredViewRoutes } from './routes/tailored-views.js';
+import { createAnalyticsRoutes } from './routes/analytics.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -80,6 +81,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/auth', createAuthRoutes(dbCtx));
   app.route('/api/import', createImportRoutes(dbCtx, storage));
   app.route('/api/ai', createAiRoutes(dbCtx));
+  app.route('/api/analytics', createAnalyticsRoutes(dbCtx));
   app.route('/api/account', createAccountRoutes(dbCtx, storage));
   app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createTailoredViewRoutes(dbCtx));

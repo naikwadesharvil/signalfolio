@@ -131,6 +131,7 @@ export function createPublicPortfolioRoutes(
       mode,
       ogImageUrl: `${canonicalUrl.replace(/\/+$/, '')}/og.svg`,
       sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
+      analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
     });
 
     applySecurityHeaders(c);
@@ -263,6 +264,7 @@ export function createPublicPortfolioRoutes(
       mode,
       ogImageUrl: `${origin}/p/${port.subdomain}/og.svg`,
       sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
+      analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       shareToken: rawToken,
       tailoredLabel,
       highlightedProjectIds,

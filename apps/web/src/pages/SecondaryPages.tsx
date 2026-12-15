@@ -225,19 +225,6 @@ export function TemplatesPage() {
   );
 }
 
-export function AnalyticsPage() {
-  return (
-    <div className="space-y-5">
-      <div className="hairline-card rounded-2xl p-6">
-        <h1 className="text-xl font-semibold tracking-tight">Privacy-Friendly Analytics</h1>
-        <p className="text-xs text-[var(--text-muted)] mt-1">
-          Zero third-party cookies. Daily hashed visitor aggregates, referrers, per-application share links, and section engagement rollups unlock with Share Links in Phase B3.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function SettingsPage({
   user,
   onAccountDeleted,

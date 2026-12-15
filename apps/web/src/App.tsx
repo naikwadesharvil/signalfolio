@@ -10,6 +10,7 @@ import {
 import { AppShell } from './components/AppShell.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
+import { ImportPage } from './pages/ImportPage.js';
 import {
   AnalyticsPage,
   PortfoliosPage,
@@ -158,6 +159,14 @@ function WorkspaceApp() {
         shortcut: 'G C',
         keywords: ['resume', 'experience', 'projects', 'skills'],
         onSelect: () => setActiveNav('career-profile'),
+      },
+      {
+        id: 'nav-import',
+        group: 'Go',
+        label: 'Import Resume (PDF, DOCX, GitHub)',
+        shortcut: 'G I',
+        keywords: ['upload', 'pdf', 'docx', 'github', 'review'],
+        onSelect: () => setActiveNav('import'),
       },
       {
         id: 'nav-templates',
@@ -359,6 +368,15 @@ function WorkspaceApp() {
             )}
             {activeNav === 'career-profile' && (
               <CareerProfilePage onProfileSaved={loadOverview} />
+            )}
+            {activeNav === 'import' && (
+              <ImportPage
+                onConfirmed={() => {
+                  void loadOverview();
+                  setActiveNav('career-profile');
+                }}
+                onGoManual={() => setActiveNav('career-profile')}
+              />
             )}
             {activeNav === 'templates' && <TemplatesPage />}
             {activeNav === 'analytics' && <AnalyticsPage />}

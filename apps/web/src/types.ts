@@ -4,6 +4,7 @@ export type NavDestination =
   | 'overview'
   | 'portfolios'
   | 'career-profile'
+  | 'import'
   | 'templates'
   | 'analytics'
   | 'settings';

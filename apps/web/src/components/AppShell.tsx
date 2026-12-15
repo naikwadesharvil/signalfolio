@@ -40,6 +40,7 @@ const NAV_ITEMS: Array<{
     shortcut: 'G C',
     icon: FileText,
   },
+  { id: 'import', label: 'Import Resume', shortLabel: 'Import', shortcut: 'G I', icon: Plus },
   { id: 'templates', label: 'Templates', shortLabel: '3D', shortcut: 'G T', icon: Box },
   { id: 'analytics', label: 'Analytics', shortLabel: 'Stats', shortcut: 'G A', icon: BarChart3 },
   { id: 'settings', label: 'Settings', shortLabel: 'Config', shortcut: 'G S', icon: Settings },
@@ -82,6 +83,7 @@ export function AppShell({
         if (key === 'o') onNavigate('overview');
         else if (key === 'p') onNavigate('portfolios');
         else if (key === 'c') onNavigate('career-profile');
+        else if (key === 'i') onNavigate('import');
         else if (key === 't') onNavigate('templates');
         else if (key === 'a') onNavigate('analytics');
         else if (key === 's') onNavigate('settings');

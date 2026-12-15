@@ -12,6 +12,7 @@ import {
 } from './auth/middleware.js';
 import { createAuthRoutes } from './auth/routes.js';
 import { createProtectedRoutes } from './routes/protected.js';
+import { createImportRoutes } from './import/routes.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -65,6 +66,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   });
 
   app.route('/api/auth', createAuthRoutes(dbCtx));
+  app.route('/api/import', createImportRoutes(dbCtx, storage));
   app.route('/api', createProtectedRoutes(dbCtx));
 
   return app;

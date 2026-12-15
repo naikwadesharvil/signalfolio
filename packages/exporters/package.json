@@ -13,6 +13,11 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
-    "@signalfolio/schema": "workspace:*"
+    "@signalfolio/renderer": "workspace:*",
+    "@signalfolio/schema": "workspace:*",
+    "playwright": "^1.66.0"
+  },
+  "devDependencies": {
+    "unpdf": "^0.12.1"
   }
 }

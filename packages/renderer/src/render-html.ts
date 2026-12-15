@@ -1,0 +1,542 @@
+import type { CareerProfileDoc, DeliveryMode, PalettePreset, PortfolioDoc } from '@signalfolio/schema';
+import { escapeHtml, safeJsonForScript, sanitizeUrl } from './security.js';
+import { buildJsonLd } from './seo.js';
+
+export interface RenderPortfolioOptions {
+  profile: CareerProfileDoc;
+  portfolio: PortfolioDoc;
+  canonicalUrl: string;
+  mode?: DeliveryMode;
+  ogImageUrl?: string;
+  sceneScriptUrl?: string;
+  analyticsEndpoint?: string;
+  shareToken?: string;
+  tailoredLabel?: string;
+  sectionOrderOverride?: string[];
+  highlightedProjectIds?: string[];
+}
+
+const PALETTE_ACCENTS: Record<PalettePreset, { accent: string; secondary: string }> = {
+  'signal-lime': { accent: '#C6F24E', secondary: '#7C9CFF' },
+  'electric-cool': { accent: '#7C9CFF', secondary: '#4FE3A1' },
+  'amber-forge': { accent: '#FFB454', secondary: '#C6F24E' },
+  'crimson-pulse': { accent: '#FF6B6B', secondary: '#7C9CFF' },
+};
+
+export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
+  const { profile, portfolio, canonicalUrl } = opts;
+  const activeMode: DeliveryMode = opts.mode ?? portfolio.defaultMode ?? 'recruiter';
+  const palette = PALETTE_ACCENTS[portfolio.palette] ?? PALETTE_ACCENTS['signal-lime'];
+
+  const seoTitle = escapeHtml(portfolio.seo.title || `${profile.basics.name} — Portfolio`);
+  const seoDesc = escapeHtml(
+    portfolio.seo.description || profile.basics.headline || profile.basics.summary.slice(0, 155),
+  );
+  const ogUrl = escapeHtml(opts.ogImageUrl || `${canonicalUrl.replace(/\/+$/, '')}/og.svg`);
+  const jsonLd = safeJsonForScript(buildJsonLd(profile, portfolio, canonicalUrl));
+
+  const visibleSections = [...portfolio.sections]
+    .filter((s) => s.visible)
+    .sort((a, b) => a.order - b.order);
+
+  const orderedProjects = opts.highlightedProjectIds?.length
+    ? [
+        ...opts.highlightedProjectIds
+          .map((id) => profile.projects.find((p) => p.id === id))
+          .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+        ...profile.projects.filter((p) => !opts.highlightedProjectIds?.includes(p.id)),
+      ]
+    : profile.projects;
+
+  const isImmersive = activeMode === 'immersive';
+  const otherMode: DeliveryMode = isImmersive ? 'recruiter' : 'immersive';
+  const toggleHref = `?mode=${otherMode}${opts.shareToken ? `&token=${encodeURIComponent(opts.shareToken)}` : ''}`;
+
+  const renderSection = (kind: string, title: string, customIntro?: string): string => {
+    const heading = escapeHtml(title);
+    const intro = customIntro ? `<p class="intro">${escapeHtml(customIntro)}</p>` : '';
+
+    switch (kind) {
+      case 'about':
+        if (!profile.basics.summary) return '';
+        return `<section id="about" aria-labelledby="h-about">
+          <h2 id="h-about">${heading}</h2>
+          ${intro}
+          <p class="lead">${escapeHtml(profile.basics.summary)}</p>
+        </section>`;
+
+      case 'projects':
+        if (orderedProjects.length === 0) return '';
+        return `<section id="projects" aria-labelledby="h-projects">
+          <h2 id="h-projects">${heading}</h2>
+          ${intro}
+          <div class="grid">
+            ${orderedProjects
+              .map((p) => {
+                const liveUrl = sanitizeUrl(p.url);
+                const repoUrl = sanitizeUrl(p.repoUrl);
+                return `<article class="card">
+                  <div class="card-head">
+                    <h3>${escapeHtml(p.name)}</h3>
+                    ${p.role ? `<span class="meta">${escapeHtml(p.role)}</span>` : ''}
+                  </div>
+                  ${p.tagline ? `<p class="tagline">${escapeHtml(p.tagline)}</p>` : ''}
+                  ${p.description && p.description !== p.tagline ? `<p class="desc">${escapeHtml(p.description)}</p>` : ''}
+                  ${p.outcome ? `<p class="outcome"><strong>Outcome:</strong> ${escapeHtml(p.outcome)}</p>` : ''}
+                  ${
+                    p.techStack.length > 0
+                      ? `<ul class="tags" aria-label="Technologies">${p.techStack
+                          .map((t) => `<li>${escapeHtml(t)}</li>`)
+                          .join('')}</ul>`
+                      : ''
+                  }
+                  ${
+                    liveUrl || repoUrl
+                      ? `<div class="links">
+                          ${liveUrl ? `<a href="${escapeHtml(liveUrl)}" rel="noopener noreferrer">Live demo ↗</a>` : ''}
+                          ${repoUrl ? `<a href="${escapeHtml(repoUrl)}" rel="noopener noreferrer">Source repo ↗</a>` : ''}
+                        </div>`
+                      : ''
+                  }
+                </article>`;
+              })
+              .join('')}
+          </div>
+        </section>`;
+
+      case 'experience':
+        if (profile.experience.length === 0) return '';
+        return `<section id="experience" aria-labelledby="h-experience">
+          <h2 id="h-experience">${heading}</h2>
+          ${intro}
+          <div class="timeline">
+            ${profile.experience
+              .map(
+                (exp) => `<article class="exp-item">
+                  <div class="exp-head">
+                    <div>
+                      <h3>${escapeHtml(exp.role)}</h3>
+                      <div class="company">${escapeHtml(exp.company)}${exp.location ? ` · ${escapeHtml(exp.location)}` : ''}</div>
+                    </div>
+                    <span class="dates">${escapeHtml(exp.startDate)} – ${exp.current ? 'Present' : escapeHtml(exp.endDate || '')}</span>
+                  </div>
+                  ${exp.summary ? `<p class="desc">${escapeHtml(exp.summary)}</p>` : ''}
+                  ${
+                    exp.highlights.length > 0
+                      ? `<ul>${exp.highlights.map((h) => `<li>${escapeHtml(h.text)}</li>`).join('')}</ul>`
+                      : ''
+                  }
+                </article>`,
+              )
+              .join('')}
+          </div>
+        </section>`;
+
+      case 'skills':
+        if (profile.skills.length === 0) return '';
+        return `<section id="skills" aria-labelledby="h-skills">
+          <h2 id="h-skills">${heading}</h2>
+          ${intro}
+          <ul class="skills-list">
+            ${profile.skills
+              .map(
+                (s) =>
+                  `<li><span class="skill-name">${escapeHtml(s.name)}</span><span class="skill-meta">${s.evidenceIds.length} evidence</span></li>`,
+              )
+              .join('')}
+          </ul>
+        </section>`;
+
+      case 'education':
+        if (profile.education.length === 0) return '';
+        return `<section id="education" aria-labelledby="h-education">
+          <h2 id="h-education">${heading}</h2>
+          ${intro}
+          <div class="timeline">
+            ${profile.education
+              .map(
+                (edu) => `<article class="exp-item">
+                  <div class="exp-head">
+                    <div>
+                      <h3>${escapeHtml(edu.degree)}${edu.field ? ` in ${escapeHtml(edu.field)}` : ''}</h3>
+                      <div class="company">${escapeHtml(edu.institution)}${edu.gpa ? ` · GPA ${escapeHtml(edu.gpa)}` : ''}</div>
+                    </div>
+                    ${edu.startDate || edu.endDate ? `<span class="dates">${escapeHtml(edu.startDate || '')}${edu.endDate ? ` – ${escapeHtml(edu.endDate)}` : ''}</span>` : ''}
+                  </div>
+                </article>`,
+              )
+              .join('')}
+          </div>
+        </section>`;
+
+      case 'awards':
+        if (profile.awards.length === 0) return '';
+        return `<section id="awards" aria-labelledby="h-awards">
+          <h2 id="h-awards">${heading}</h2>
+          <ul>
+            ${profile.awards
+              .map(
+                (a) =>
+                  `<li><strong>${escapeHtml(a.title)}</strong>${a.issuer ? ` — ${escapeHtml(a.issuer)}` : ''}${a.date ? ` (${escapeHtml(a.date)})` : ''}</li>`,
+              )
+              .join('')}
+          </ul>
+        </section>`;
+
+      case 'contact': {
+        const email = profile.basics.email;
+        const website = sanitizeUrl(profile.basics.website);
+        return `<section id="contact" aria-labelledby="h-contact">
+          <h2 id="h-contact">${heading}</h2>
+          <div class="contact-row">
+            ${email ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : ''}
+            ${website ? `<a href="${escapeHtml(website)}" rel="noopener noreferrer">Website ↗</a>` : ''}
+            ${profile.basics.links
+              .map((l) => {
+                const u = sanitizeUrl(l.url);
+                return u
+                  ? `<a href="${escapeHtml(u)}" rel="noopener noreferrer">${escapeHtml(l.label)} ↗</a>`
+                  : '';
+              })
+              .join('')}
+          </div>
+        </section>`;
+      }
+
+      default:
+        return '';
+    }
+  };
+
+  const scenePayload = isImmersive
+    ? safeJsonForScript({
+        templateKey: portfolio.templateKey,
+        palette: portfolio.palette,
+        density: portfolio.density,
+        motionIntensity: portfolio.motionIntensity,
+        cameraMode: portfolio.cameraMode,
+        name: profile.basics.name,
+        headline: profile.basics.headline,
+        projects: orderedProjects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          tagline: p.tagline,
+          outcome: p.outcome,
+          techStack: p.techStack,
+        })),
+        experience: profile.experience.map((e) => ({
+          id: e.id,
+          role: e.role,
+          company: e.company,
+          startDate: e.startDate,
+        })),
+        skills: profile.skills.map((s) => ({
+          id: s.id,
+          name: s.name,
+          level: s.level,
+          evidenceIds: s.evidenceIds,
+        })),
+      })
+    : '';
+
+  return `<!doctype html>
+<html lang="en" data-mode="${activeMode}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${seoTitle}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307080B'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23C6F24E'/%3E%3C/svg%3E" />
+  <meta name="description" content="${seoDesc}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:type" content="profile" />
+  <meta property="og:title" content="${seoTitle}" />
+  <meta property="og:description" content="${seoDesc}" />
+  <meta property="og:image" content="${ogUrl}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${seoTitle}" />
+  <meta name="twitter:description" content="${seoDesc}" />
+  <script type="application/ld+json">${jsonLd}</script>
+  <style>
+    :root {
+      --bg: ${isImmersive ? '#07080B' : '#FAFAF7'};
+      --surface: ${isImmersive ? '#0E1117' : '#FFFFFF'};
+      --border: ${isImmersive ? 'rgba(255,255,255,0.1)' : '#E3E2DC'};
+      --text: ${isImmersive ? '#E8EAF0' : '#14161A'};
+      --muted: ${isImmersive ? '#9BA3B4' : '#4E5563'};
+      --accent: ${isImmersive ? palette.accent : '#14161A'};
+      --accent-ink: ${isImmersive ? '#0B1200' : '#FAFAF7'};
+      --signal: ${palette.accent};
+      --cool: ${palette.secondary};
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      z-index: 100;
+    }
+    .skip-link:focus { left: 16px; }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--signal);
+      outline-offset: 2px;
+    }
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--signal);
+      display: inline-block;
+    }
+    .mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 36px 24px 72px;
+    }
+    .hero {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .headline {
+      margin: 8px 0 0;
+      font-size: 16px;
+      color: var(--muted);
+    }
+    .meta-line {
+      margin-top: 10px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .tailored-pill {
+      display: inline-block;
+      margin-bottom: 12px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    section { margin-bottom: 32px; }
+    h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      margin: 0 0 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    h3 { margin: 0; font-size: 16px; }
+    .lead { font-size: 15px; margin: 0; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card, .exp-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .timeline { display: grid; gap: 12px; }
+    .exp-head, .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .company, .dates, .meta { font-size: 13px; color: var(--muted); }
+    .tagline { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+    .desc { margin: 8px 0 0; font-size: 14px; }
+    .outcome { margin: 8px 0 0; font-size: 13px; }
+    .tags, .skills-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tags li, .skills-list li {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .skill-meta { color: var(--muted); margin-left: 6px; font-size: 11px; }
+    .links, .contact-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .links a, .contact-row a { text-decoration: underline; text-underline-offset: 3px; }
+    ul { padding-left: 18px; margin: 8px 0 0; font-size: 14px; }
+    ${
+      isImmersive
+        ? `#sf-3d-stage {
+      width: 100%;
+      height: 440px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at 60% 35%, rgba(198,242,78,0.12), #07080B 70%);
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      font-size: 13px;
+    }`
+        : ''
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 18px;
+      margin-top: 36px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+    @media print {
+      .topbar, .skip-link { display: none !important; }
+      body { background: #FFFFFF; color: #14161A; }
+      .container { max-width: 100%; padding: 0; }
+      .card, .exp-item { break-inside: avoid; border-color: #D4D4D8; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="topbar">
+    <span class="brand">
+      <span class="dot" aria-hidden="true"></span>
+      <span>${isImmersive ? `3D IMMERSIVE · ${escapeHtml(portfolio.templateKey.toUpperCase())}` : 'RECRUITER MODE · FAST 2D'}</span>
+    </span>
+    <a class="mode-switch" href="${escapeHtml(toggleHref)}">
+      ${isImmersive ? 'Switch to Recruiter Mode (2D)' : 'Explore in 3D →'}
+    </a>
+  </header>
+
+  <main id="main-content" class="container">
+    ${
+      isImmersive
+        ? `<div id="sf-3d-stage" data-template="${escapeHtml(portfolio.templateKey)}" aria-label="Interactive 3D portfolio scene">
+            <div class="stage-fallback">
+              <strong style="color: var(--signal); font-family: ui-monospace, monospace;">${escapeHtml(portfolio.templateKey.toUpperCase())} SCENE</strong>
+              <p>Semantic DOM mirror below remains 100% accessible to keyboard and screen readers.</p>
+            </div>
+          </div>
+          <script id="sf-scene-data" type="application/json">${scenePayload}</script>`
+        : ''
+    }
+
+    <div class="hero">
+      ${opts.tailoredLabel ? `<div class="tailored-pill">Tailored view · ${escapeHtml(opts.tailoredLabel)}</div>` : ''}
+      <h1>${escapeHtml(profile.basics.name)}</h1>
+      ${profile.basics.headline ? `<p class="headline">${escapeHtml(profile.basics.headline)}</p>` : ''}
+      <div class="meta-line">
+        ${[profile.basics.location, profile.basics.email].filter((v): v is string => Boolean(v)).map(escapeHtml).join(' · ')}
+      </div>
+    </div>
+
+    ${visibleSections.map((s) => renderSection(s.kind, s.title, s.customIntro)).join('\n')}
+
+    <footer>
+      <span>${escapeHtml(profile.basics.name)} · Career Profile Snapshot</span>
+      ${portfolio.showMadeWithBadge ? '<span>Built with SignalFolio</span>' : '<span></span>'}
+    </footer>
+  </main>
+
+  ${
+    isImmersive && opts.sceneScriptUrl
+      ? `<script type="module" src="${escapeHtml(opts.sceneScriptUrl)}" defer></script>`
+      : ''
+  }
+  ${
+    opts.analyticsEndpoint
+      ? `<script defer>
+          (function(){
+            try {
+              var payload = JSON.stringify({ mode: ${JSON.stringify(activeMode)}, token: ${JSON.stringify(opts.shareToken ?? null)}, referrer: document.referrer || 'direct' });
+              if (navigator.sendBeacon) { navigator.sendBeacon(${JSON.stringify(opts.analyticsEndpoint)}, payload); }
+              else { fetch(${JSON.stringify(opts.analyticsEndpoint)}, { method: 'POST', body: payload, keepalive: true }); }
+            } catch (e) {}
+          })();
+        </script>`
+      : ''
+  }
+</body>
+</html>`;
+}

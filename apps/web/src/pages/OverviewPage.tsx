@@ -152,10 +152,15 @@ export function OverviewPage({
                       >
                         Open in Portfolios
                       </button>
-                      <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                      <a
+                        href={`http://${p.subdomain}.localhost:5173`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
                         <span>{p.draftDoc.defaultMode}</span>
                         <ExternalLink className="w-3 h-3" />
-                      </span>
+                      </a>
                     </div>
                   </div>
                 ))}

@@ -138,10 +138,21 @@ export function PortfoliosPage({
                 <span className="text-[var(--text-muted)]">
                   Updated {new Date(p.updatedAt).toLocaleDateString()}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                  <span>Editor coming in A6</span>
-                  <ExternalLink className="w-3 h-3" />
-                </span>
+                {p.status === 'published' ? (
+                  <a
+                    href={`http://${p.subdomain}.localhost:5173`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--signal)] hover:underline"
+                  >
+                    <span>Open published site</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                    <span>Draft</span>
+                  </span>
+                )}
               </div>
             </div>
           ))}

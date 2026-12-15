@@ -179,7 +179,15 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-xs hover:border-[var(--border-strong)]"
           >
             <Download className="w-3.5 h-3.5" />
-            Export JSON Resume
+            JSON Resume
+          </a>
+          <a
+            href="/api/career-profile/export/pdf"
+            download="resume-ats.pdf"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-xs hover:border-[var(--border-strong)]"
+          >
+            <Download className="w-3.5 h-3.5" />
+            ATS PDF
           </a>
           <button
             type="button"

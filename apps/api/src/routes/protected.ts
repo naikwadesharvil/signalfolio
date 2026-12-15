@@ -7,6 +7,7 @@ import {
   toJsonResume,
   type CareerProfileDoc,
 } from '@signalfolio/schema';
+import { exportResumePdfBuffer } from '@signalfolio/exporters';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import {
@@ -289,6 +290,25 @@ export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const jsonResume = toJsonResume(row.doc);
     c.header('Content-Disposition', 'attachment; filename="career-profile.json"');
     return c.json(jsonResume);
+  });
+
+  router.get('/career-profile/export/pdf', async (c) => {
+    const user = requireAuth(c);
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const pdfBytes = await exportResumePdfBuffer(row.doc);
+    c.header('Content-Type', 'application/pdf');
+    c.header('Content-Disposition', 'attachment; filename="resume-ats.pdf"');
+    return c.body(pdfBytes as Uint8Array<ArrayBuffer>);
   });
 
   router.get('/portfolios', async (c) => {

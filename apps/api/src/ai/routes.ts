@@ -1,0 +1,198 @@
+import { Hono } from 'hono';
+import { and, desc, eq, gte } from 'drizzle-orm';
+import {
+  draftFromGapAnswers,
+  draftRepoCaseStudy,
+  getActiveProviderStatus,
+  getGapQuestions,
+  improveBullet,
+} from '@signalfolio/ai';
+import { z } from 'zod';
+import type { DatabaseContext } from '../db/client.js';
+import { aiRuns } from '../db/schema.js';
+import { requireAuth, type AppEnv } from '../auth/middleware.js';
+
+const PLAN_QUOTAS: Record<string, number> = {
+  free: 25,
+  pro: 250,
+};
+
+const ImproveSchema = z.object({
+  text: z.string().min(1).max(600),
+  sourceContext: z.string().max(2000).default(''),
+});
+
+const AskQuestionsSchema = z.object({
+  projectName: z.string().min(1).max(120),
+  answers: z
+    .object({
+      goal: z.string().min(1).max(500),
+      role: z.string().min(1).max(500),
+      outcome: z.string().min(1).max(500),
+    })
+    .optional(),
+});
+
+const CaseStudySchema = z.object({
+  name: z.string().min(1).max(120),
+  description: z.string().max(1000).default(''),
+  techStack: z.array(z.string()).default([]),
+  highlights: z.array(z.string()).default([]),
+  repoUrl: z.string().optional(),
+});
+
+const AcceptSchema = z.object({
+  runId: z.string().uuid(),
+});
+
+export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
+  const router = new Hono<AppEnv>();
+
+  async function getQuotaSummary(userId: string, plan: string) {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const runs = await dbCtx.db
+      .select({
+        costMicros: aiRuns.costMicros,
+        inputTokens: aiRuns.inputTokens,
+        outputTokens: aiRuns.outputTokens,
+      })
+      .from(aiRuns)
+      .where(and(eq(aiRuns.userId, userId), gte(aiRuns.createdAt, since)));
+
+    const limit = PLAN_QUOTAS[plan] ?? 25;
+    const used = runs.length;
+    const totalCostMicros = runs.reduce((acc, r) => acc + r.costMicros, 0);
+    return { limit, used, remaining: Math.max(0, limit - used), totalCostMicros };
+  }
+
+  async function enforceQuotaAndLog(
+    userId: string,
+    plan: string,
+    kind: string,
+    usage: { provider: string; model: string; inputTokens: number; outputTokens: number; costMicros: number },
+  ): Promise<string> {
+    const [row] = await dbCtx.db
+      .insert(aiRuns)
+      .values({
+        userId,
+        kind,
+        provider: usage.provider,
+        model: usage.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        costMicros: usage.costMicros,
+        accepted: false,
+      })
+      .returning({ id: aiRuns.id });
+    void plan;
+    return row!.id;
+  }
+
+  router.get('/status', async (c) => {
+    const user = requireAuth(c);
+    const { status } = await getActiveProviderStatus();
+    const quota = await getQuotaSummary(user.id, user.plan);
+    const recentRuns = await dbCtx.db
+      .select({
+        id: aiRuns.id,
+        kind: aiRuns.kind,
+        provider: aiRuns.provider,
+        model: aiRuns.model,
+        inputTokens: aiRuns.inputTokens,
+        outputTokens: aiRuns.outputTokens,
+        costMicros: aiRuns.costMicros,
+        accepted: aiRuns.accepted,
+        createdAt: aiRuns.createdAt,
+      })
+      .from(aiRuns)
+      .where(eq(aiRuns.userId, user.id))
+      .orderBy(desc(aiRuns.createdAt))
+      .limit(10);
+
+    return c.json({ status, quota, recentRuns });
+  });
+
+  router.post('/improve', async (c) => {
+    const user = requireAuth(c);
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json(
+        { error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota },
+        429,
+      );
+    }
+
+    const body = await c.req.json().catch(() => null);
+    const parsed = ImproveSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    const result = await improveBullet(parsed.data.text, parsed.data.sourceContext);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'improve_bullet', result.usage);
+
+    return c.json({ runId, result });
+  });
+
+  router.post('/ask-questions', async (c) => {
+    const user = requireAuth(c);
+    const body = await c.req.json().catch(() => null);
+    const parsed = AskQuestionsSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    if (!parsed.data.answers) {
+      return c.json({ questions: getGapQuestions(parsed.data.projectName) });
+    }
+
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json(
+        { error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota },
+        429,
+      );
+    }
+
+    const draft = await draftFromGapAnswers(parsed.data.projectName, parsed.data.answers);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'gap_filler', draft.usage);
+    return c.json({ runId, draft });
+  });
+
+  router.post('/case-study', async (c) => {
+    const user = requireAuth(c);
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json(
+        { error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota },
+        429,
+      );
+    }
+
+    const body = await c.req.json().catch(() => null);
+    const parsed = CaseStudySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    const caseStudy = await draftRepoCaseStudy(parsed.data);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'repo_case_study', caseStudy.usage);
+    return c.json({ runId, caseStudy });
+  });
+
+  router.post('/accept', async (c) => {
+    const user = requireAuth(c);
+    const body = await c.req.json().catch(() => null);
+    const parsed = AcceptSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error' }, 400);
+    }
+    await dbCtx.db
+      .update(aiRuns)
+      .set({ accepted: true })
+      .where(and(eq(aiRuns.id, parsed.data.runId), eq(aiRuns.userId, user.id)));
+    return c.json({ ok: true });
+  });
+
+  return router;
+}

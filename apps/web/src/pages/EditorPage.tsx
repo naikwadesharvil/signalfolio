@@ -92,7 +92,7 @@ export function EditorPage({
   const [showSnapshots, setShowSnapshots] = useState(false);
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>('sec-hero');
-  const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo'>('style');
+  const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo' | 'claims'>('style');
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [previewMode, setPreviewMode] = useState<DeliveryMode>('recruiter');
   const [loading, setLoading] = useState(true);
@@ -590,8 +590,8 @@ export function EditorPage({
 
         {/* Right: Inspector (320px equivalent = 3 cols) */}
         <aside className="lg:col-span-3 hairline-card rounded-xl p-4 space-y-4">
-          <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[11px] font-mono-data">
-            {(['content', 'style', 'scene', 'seo'] as const).map((tab) => (
+          <div className="grid grid-cols-5 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[10px] font-mono-data">
+            {(['content', 'style', 'scene', 'seo', 'claims'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -811,6 +811,101 @@ export function EditorPage({
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2.5 font-mono-data text-[11px] text-[var(--text-muted)]">
                 Live URL: http://{portfolio.subdomain}.localhost:5173
               </div>
+            </div>
+          )}
+
+          {inspectorTab === 'claims' && (
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Claims Ledger</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      claims: [
+                        ...prev.claims,
+                        {
+                          id: `cl-${Date.now()}`,
+                          section: 'projects',
+                          fieldPath: 'projects[0].outcome',
+                          text: 'Unverified metric claim awaiting confirmation',
+                          status: 'unsupported',
+                        },
+                      ],
+                    }))
+                  }
+                  className="text-[11px] text-[var(--cool)] hover:underline"
+                >
+                  + Flag test claim
+                </button>
+              </div>
+              {doc.claims.length === 0 ? (
+                <p className="text-[var(--text-muted)]">
+                  All published copy is grounded in your Career Profile sources.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {doc.claims.map((cl) => (
+                    <li
+                      key={cl.id}
+                      title={cl.sourceSpan ? `Source: ${cl.sourceSpan}` : 'No source attached'}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`font-mono-data text-[10px] uppercase ${
+                            cl.status === 'unsupported'
+                              ? 'text-[var(--warn)]'
+                              : 'text-[var(--ok)]'
+                          }`}
+                        >
+                          {cl.status}
+                        </span>
+                        <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
+                          {cl.section}
+                        </span>
+                      </div>
+                      <p className="text-[var(--text)]">{cl.text}</p>
+                      {cl.sourceSpan && (
+                        <div className="text-[10px] font-mono-data text-[var(--text-muted)]">
+                          Source: &ldquo;{cl.sourceSpan}&rdquo;
+                        </div>
+                      )}
+                      {cl.status === 'unsupported' && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyDocChange((prev) => ({
+                                ...prev,
+                                claims: prev.claims.map((item) =>
+                                  item.id === cl.id ? { ...item, status: 'confirmed' } : item,
+                                ),
+                              }))
+                            }
+                            className="px-2 py-0.5 rounded bg-[var(--signal)] text-[var(--signal-ink)] font-semibold text-[10px]"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyDocChange((prev) => ({
+                                ...prev,
+                                claims: prev.claims.filter((item) => item.id !== cl.id),
+                              }))
+                            }
+                            className="px-2 py-0.5 rounded border border-[var(--border)] text-[10px]"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </aside>

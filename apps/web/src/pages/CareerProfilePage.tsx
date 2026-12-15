@@ -5,14 +5,18 @@ import {
   type CareerProfileDoc,
 } from '@signalfolio/schema';
 import {
+  Check,
   Download,
   Eye,
   EyeOff,
   History,
+  MessageSquarePlus,
   Plus,
   RotateCcw,
   Save,
+  Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ErrorState, Skeleton, SourceChip, useToast } from '@signalfolio/ui';
 import type { CareerProfileRow, RevisionSummary } from '../types.js';
@@ -34,6 +38,22 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Evidence-bound AI inline diff state
+  const [aiDiff, setAiDiff] = useState<{
+    expIdx: number;
+    hIdx: number;
+    runId: string;
+    before: string;
+    after: string;
+    sourceSpan: string;
+    status: string;
+  } | null>(null);
+
+  // Ask-me-3-questions gap filler state
+  const [qaTargetIdx, setQaTargetIdx] = useState<number | null>(null);
+  const [qaAnswers, setQaAnswers] = useState({ goal: '', role: '', outcome: '' });
+  const [qaSubmitting, setQaSubmitting] = useState(false);
 
   async function loadProfile() {
     setLoading(true);
@@ -101,6 +121,116 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleImproveBullet(expIdx: number, hIdx: number, text: string, context: string) {
+    try {
+      const res = await fetch('/api/ai/improve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ text, sourceContext: context }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        message?: string;
+        runId?: string;
+        result?: { before: string; after: string; sourceSpan: string; status: string };
+      };
+      if (!res.ok || !json.result || !json.runId) {
+        throw new Error(json.message ?? json.error ?? 'AI improve failed');
+      }
+      setAiDiff({
+        expIdx,
+        hIdx,
+        runId: json.runId,
+        before: json.result.before,
+        after: json.result.after,
+        sourceSpan: json.result.sourceSpan,
+        status: json.result.status,
+      });
+    } catch (err) {
+      pushToast({
+        title: 'AI assist unavailable',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'warn',
+      });
+    }
+  }
+
+  async function handleAcceptAiDiff() {
+    if (!aiDiff || !doc) return;
+    const exp = doc.experience[aiDiff.expIdx];
+    const h = exp?.highlights[aiDiff.hIdx];
+    if (!exp || !h) return;
+
+    const nextExp = [...doc.experience];
+    const nextH = [...exp.highlights];
+    nextH[aiDiff.hIdx] = {
+      ...h,
+      text: aiDiff.after,
+      provenance: makeProvenance('ai-accepted', {
+        ref: 'ai-improve',
+        span: aiDiff.sourceSpan,
+      }),
+    };
+    nextExp[aiDiff.expIdx] = { ...exp, highlights: nextH };
+    setDoc({ ...doc, experience: nextExp });
+
+    await fetch('/api/ai/accept', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ runId: aiDiff.runId }),
+    }).catch(() => undefined);
+
+    setAiDiff(null);
+    pushToast({ title: 'AI suggestion accepted with source provenance', tone: 'ok' });
+  }
+
+  async function handleSubmitGapQa(projIdx: number) {
+    if (!doc) return;
+    const proj = doc.projects[projIdx];
+    if (!proj) return;
+    setQaSubmitting(true);
+    try {
+      const res = await fetch('/api/ai/ask-questions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ projectName: proj.name, answers: qaAnswers }),
+      });
+      const json = (await res.json()) as {
+        runId?: string;
+        draft?: { tagline: string; description: string; outcome: string; sourceSpan: string };
+        message?: string;
+      };
+      if (!res.ok || !json.draft) throw new Error(json.message ?? 'Draft failed');
+
+      const nextProjects = [...doc.projects];
+      nextProjects[projIdx] = {
+        ...proj,
+        tagline: json.draft.tagline,
+        description: json.draft.description,
+        outcome: json.draft.outcome,
+        provenance: makeProvenance('ai-accepted', {
+          ref: 'ask-3-questions',
+          span: json.draft.sourceSpan,
+        }),
+      };
+      setDoc({ ...doc, projects: nextProjects });
+      setQaTargetIdx(null);
+      setQaAnswers({ goal: '', role: '', outcome: '' });
+      pushToast({ title: 'Project copy drafted from your answers', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        title: 'Gap filler failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    } finally {
+      setQaSubmitting(false);
     }
   }
 
@@ -462,23 +592,77 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
                   </div>
                   <div className="space-y-2">
                     {exp.highlights.map((h, hIdx) => (
-                      <div key={h.id} className="flex items-start gap-2">
-                        <input
-                          type="text"
-                          value={h.text}
-                          onChange={(e) => {
-                            const nextExp = [...doc.experience];
-                            const nextH = [...exp.highlights];
-                            nextH[hIdx] = { ...h, text: e.target.value };
-                            nextExp[idx] = { ...exp, highlights: nextH };
-                            setDoc({ ...doc, experience: nextExp });
-                          }}
-                          className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs"
-                        />
-                        <SourceChip
-                          source={h.provenance[0]?.source ?? 'typed'}
-                          span={h.provenance[0]?.span}
-                        />
+                      <div key={h.id} className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={h.text}
+                            onChange={(e) => {
+                              const nextExp = [...doc.experience];
+                              const nextH = [...exp.highlights];
+                              nextH[hIdx] = { ...h, text: e.target.value };
+                              nextExp[idx] = { ...exp, highlights: nextH };
+                              setDoc({ ...doc, experience: nextExp });
+                            }}
+                            className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleImproveBullet(
+                                idx,
+                                hIdx,
+                                h.text,
+                                `${exp.role} at ${exp.company}`,
+                              )
+                            }
+                            title="Improve with evidence-bound AI"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-[11px] text-[var(--signal)] hover:border-[var(--signal)]"
+                          >
+                            <Sparkles className="w-3 h-3" /> Improve
+                          </button>
+                          <SourceChip
+                            source={h.provenance[0]?.source ?? 'typed'}
+                            span={h.provenance[0]?.span}
+                          />
+                        </div>
+
+                        {aiDiff && aiDiff.expIdx === idx && aiDiff.hIdx === hIdx && (
+                          <div className="rounded-lg border border-[var(--signal)]/40 bg-[var(--surface-1)] p-3 space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono-data text-[10px] uppercase text-[var(--signal)]">
+                                AI Diff · {aiDiff.status}
+                              </span>
+                              <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
+                                Source: &ldquo;{aiDiff.sourceSpan}&rdquo;
+                              </span>
+                            </div>
+                            <div className="text-[var(--danger)] line-through opacity-80">
+                              - {aiDiff.before}
+                            </div>
+                            <div className="text-[var(--ok)]">+ {aiDiff.after}</div>
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleAcceptAiDiff()}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold"
+                                style={{
+                                  backgroundColor: 'var(--signal)',
+                                  color: 'var(--signal-ink)',
+                                }}
+                              >
+                                <Check className="w-3 h-3" /> Accept
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAiDiff(null)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] text-[11px]"
+                              >
+                                <X className="w-3 h-3" /> Reject
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -574,6 +758,55 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
                     }}
                     className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs"
                   />
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setQaTargetIdx(qaTargetIdx === idx ? null : idx)}
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--cool)] hover:underline"
+                    >
+                      <MessageSquarePlus className="w-3 h-3" />
+                      Ask me 3 questions
+                    </button>
+                  </div>
+                  {qaTargetIdx === idx && (
+                    <div className="rounded-lg border border-[var(--cool)]/40 bg-[var(--surface-1)] p-3 space-y-2 text-xs">
+                      <div className="font-mono-data text-[10px] uppercase text-[var(--cool)]">
+                        Grounded Gap Filler · {proj.name}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="1. What problem or goal did it solve?"
+                        value={qaAnswers.goal}
+                        onChange={(e) => setQaAnswers({ ...qaAnswers, goal: e.target.value })}
+                        className="w-full rounded border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                      />
+                      <input
+                        type="text"
+                        placeholder="2. What was your specific technical role?"
+                        value={qaAnswers.role}
+                        onChange={(e) => setQaAnswers({ ...qaAnswers, role: e.target.value })}
+                        className="w-full rounded border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                      />
+                      <input
+                        type="text"
+                        placeholder="3. What measurable outcome resulted?"
+                        value={qaAnswers.outcome}
+                        onChange={(e) => setQaAnswers({ ...qaAnswers, outcome: e.target.value })}
+                        className="w-full rounded border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          qaSubmitting || !qaAnswers.goal || !qaAnswers.role || !qaAnswers.outcome
+                        }
+                        onClick={() => void handleSubmitGapQa(idx)}
+                        className="px-3 py-1.5 rounded-md text-[11px] font-semibold disabled:opacity-50"
+                        style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+                      >
+                        {qaSubmitting ? 'Drafting...' : 'Draft grounded copy'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

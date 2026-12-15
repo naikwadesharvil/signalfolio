@@ -1,0 +1,21 @@
+RAVI KRISHNAN
+Security & Application Engineer
+ravi.krishnan@example.invalid | Boston, MA | github.com/ravi-krishnan-synth
+
+EXPERIENCE
+Application Security Engineer, Beacon Trust Systems (2022 – Present)
+- Implemented strict Content-Security-Policy headers, magic-byte file upload validation, and EXIF stripping for user-uploaded assets.
+- Built automated multi-tenant isolation test suites verifying Row Level Security across all API endpoints.
+- Hardened LLM ingestion workflows against prompt injection by isolating untrusted document text from system instructions.
+
+Software Engineer, Charles River Security (2020 – 2022)
+- Developed token-hashing share-link service with expiration, revocation, and constant-time password verification.
+
+PROJECTS
+SafeUpload: Magic-byte and MIME validator for PDF, DOCX, and raster image uploads in Node.js.
+
+EDUCATION
+B.S. Cybersecurity, New England Institute of Engineering (2016 – 2020)
+
+SKILLS
+Application Security, TypeScript, Node.js, PostgreSQL RLS, CSP, Threat Modeling, OAuth 2.0

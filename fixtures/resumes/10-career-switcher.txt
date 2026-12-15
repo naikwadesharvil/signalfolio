@@ -1,0 +1,22 @@
+AVERY KIM
+Career Switcher — Junior Full-Stack Developer (Former High School Physics Teacher)
+avery.kim@example.invalid | Denver, CO | github.com/avery-kim-synth
+
+SUMMARY
+Former STEM educator transitioning into software engineering after building interactive classroom physics simulations and full-stack TypeScript projects.
+
+PROJECTS
+OrbitalSim: Interactive 3D Keplerian orbit visualizer built with React Three Fiber and TypeScript, used by 120 students.
+GradePulse: Accessible assignment tracker built with React, Hono, and PostgreSQL with single-column PDF progress exports.
+
+EXPERIENCE
+AP Physics & Computer Science Teacher, Front Range High School (2019 – 2026)
+- Taught Python and web fundamentals to 150+ students annually; raised AP CS pass rate from 68% to 89%.
+- Built automated grading scripts that saved 6 hours/week across the science department.
+
+EDUCATION
+Software Engineering Certificate, Rocky Mountain Coding Fellowship (2026)
+B.S. Physics, Colorado Valley University (2015 – 2019)
+
+SKILLS
+TypeScript, React, Python, Node.js, SQL, Three.js, Technical Writing, Teaching

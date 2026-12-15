@@ -1,0 +1,23 @@
+HANNAH LINDQVIST
+Systems & Infrastructure Engineer
+Email: hannah.lindqvist@example.invalid | Location: Minneapolis, MN | GitHub: github.com/hlindqvist-synth
+
+EXPERIENCE
+Principal Infrastructure Engineer | Boreal Compute | 2022 – Present
+- Engineered multi-tenant sandbox isolation using Linux namespaces and cgroups, cutting cold-start time from 1.8s to 210ms.
+- Automated PostgreSQL Row Level Security policy verification across 60+ tenant tables in CI.
+- Reduced monthly compute spend by 29% via predictive worker autoscaling.
+
+Site Reliability Engineer | Timberline Hosting | 2019 – 2022
+- Maintained 99.98% uptime across edge static-asset routers serving 1.4B requests/month.
+- Built deterministic synthetic health probes and zero-downtime blue/green rollback scripts.
+
+OPEN SOURCE & PROJECTS
+PgGuard: Static analyzer for Postgres migrations that flags missing RLS policies and unindexed foreign keys.
+EdgeRouter: Lightweight reverse proxy in Rust for wildcard subdomain routing.
+
+EDUCATION
+M.S. Computer Science, Great Lakes University (2017 – 2019)
+
+SKILLS
+Rust, Go, TypeScript, PostgreSQL, Linux, Terraform, Cloudflare Workers, Observability

@@ -1,0 +1,24 @@
+LINNEA SATO
+Machine Learning & Applied AI Engineer
+linnea.sato@example.invalid | San Jose, CA | github.com/linnea-sato-synth
+
+SUMMARY
+Applied ML engineer building schema-constrained document extraction pipelines, evaluation harnesses, and local-first inference adapters.
+
+EXPERIENCE
+ML Engineer, Verity Document Labs (2023 – Present)
+- Built a deterministic + LLM hybrid resume parser using local PDF text extraction and Zod schema repair, lifting field F1 from 0.78 to 0.94.
+- Designed a provenance tracking layer linking every generated claim to exact source character spans.
+- Cut monthly inference costs by 62% by routing simple classification tasks to local quantized models.
+
+Data Scientist, Foothill Analytics (2021 – 2023)
+- Developed evaluation benchmarks across 500 synthetic documents to detect hallucinated metrics.
+
+PROJECTS
+SpanCheck: Open-source library for verifying LLM output claims against source text spans.
+
+EDUCATION
+M.S. Machine Learning, Silicon Valley Polytechnic (2019 – 2021)
+
+SKILLS
+Python, TypeScript, Zod, Ollama, PyTorch, Evaluation Harnesses, PostgreSQL, NLP

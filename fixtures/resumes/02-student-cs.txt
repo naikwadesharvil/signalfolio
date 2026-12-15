@@ -1,0 +1,23 @@
+PRIYA NARAYANAN
+priya.narayanan@example.invalid · Austin, TX · github.com/priya-n-synth · priya-n.example.invalid
+
+EDUCATION
+B.S. Computer Engineering, Lone Star Institute of Technology — Expected May 2027 (GPA: 3.84/4.0)
+Relevant Coursework: Data Structures, Operating Systems, Computer Graphics, Distributed Systems
+
+INTERNSHIPS
+Software Engineering Intern · Redbud Robotics · Summer 2026
+- Built a browser-based telemetry replay viewer in React Three Fiber and WebSockets for 60Hz robot pose streams.
+- Reduced frame drops by 45% on mid-range laptops by switching point clouds to instanced meshes.
+
+Undergraduate Research Assistant · Graphics & Vision Lab · 2025 – 2026
+- Implemented procedural terrain LOD shaders in Three.js and GLSL for an educational simulation tool.
+
+PROJECTS
+CampusRoute (Hackathon Winner)
+- Built an accessible campus navigation web app with React, TypeScript, and Leaflet used by 400+ students during orientation week.
+MeshAudit CLI
+- Created a Node.js CLI tool to validate glTF triangle counts and texture budgets in CI.
+
+SKILLS
+TypeScript, Python, C++, React, Three.js, React Three Fiber, Git, Linux

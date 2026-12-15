@@ -1,0 +1,20 @@
+KWAME MENSAH
+Data & Analytics Engineer
+kwame.mensah@example.invalid | Atlanta, GA | github.com/kwame-mensah-synth
+
+EXPERIENCE
+Analytics Engineer, Peachtree SaaS (2022 – Present)
+- Built privacy-preserving, cookie-free funnel analytics using hashed daily visitor aggregates in PostgreSQL.
+- Reduced dashboard query latency from 4.2s to 180ms with pre-aggregated daily rollups.
+
+Business Intelligence Analyst, Piedmont Health Tech (2020 – 2022)
+- Automated weekly cohort retention reports and data quality checks across 12 tables.
+
+PROJECTS
+MetricLens: Lightweight TypeScript analytics aggregator with zero third-party tracking cookies.
+
+EDUCATION
+B.S. Statistics & Data Science, Southern Polytechnic State (2016 – 2020)
+
+SKILLS
+SQL, PostgreSQL, TypeScript, Python, dbt, Data Modeling, Privacy Analytics

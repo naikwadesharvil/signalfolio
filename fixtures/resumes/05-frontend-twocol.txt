@@ -1,0 +1,23 @@
+DEVON BROOKS                                   devon.brooks@example.invalid
+Frontend & WebGL Engineer                        github.com/devon-brooks-synth
+Chicago, IL                                      devonbrooks.example.invalid
+
+CAREER SUMMARY                                   CORE SKILLS
+Frontend specialist focused on fast HTML,        TypeScript, React 19, Vite, Tailwind CSS,
+progressive 3D enhancement, and keyboard-        Three.js, WebGL, Accessibility (axe-core),
+accessible interactive experiences.              Playwright, Web Performance (Core Web Vitals)
+
+WORK HISTORY
+Senior Frontend Engineer, Lakefront Media (2023 – Present)
+- Migrated marketing and portfolio pages from a heavy SPA to pre-rendered static HTML with lazy interactive islands, improving LCP from 3.4s to 1.1s.
+- Built a custom GPU tier detector that maintains 55+ fps on mid-range mobile devices.
+
+Frontend Engineer, Beacon Commerce (2020 – 2023)
+- Shipped keyboard-navigable command palette and accessible form system used by 200k+ daily shoppers.
+- Reduced CLS from 0.24 to 0.02 across product detail templates.
+
+PROJECTS
+ConstellationUI: Procedural 3D graph renderer with a synchronized semantic DOM mirror for screen readers.
+
+EDUCATION
+B.S. Software Engineering, Midwest Technical University (2016 – 2020)

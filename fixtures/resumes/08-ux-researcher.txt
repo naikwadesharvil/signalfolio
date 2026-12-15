@@ -1,0 +1,23 @@
+CLARA MOREAU
+UX Researcher & Content Strategist
+clara.moreau@example.invalid | Montreal, QC | claramoreau.example.invalid
+
+BIO
+Mixed-methods UX researcher translating qualitative interviews into clear product architecture and plain-language microcopy.
+
+EXPERIENCE
+Senior UX Researcher, Nordik Workspace (2022 – Present)
+- Led 45-recruiter diary study measuring time-to-first-signal on candidate portfolios; findings shaped a fast 2D document fallback.
+- Established plain-language error state guidelines across onboarding and import flows.
+
+UX Researcher, St. Laurent Digital (2019 – 2022)
+- Ran accessibility testing with screen-reader users (NVDA, VoiceOver), resolving 28 critical navigation barriers.
+
+PROJECTS
+30-Second Recruiter Benchmark: Open dataset of portfolio readability heuristics and ATS checks.
+
+EDUCATION
+M.A. Human-Computer Interaction, Concordia Tech (2017 – 2019)
+
+SKILLS
+User Interviews, Usability Testing, Accessibility Audits, Information Architecture, UX Writing, Figma

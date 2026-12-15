@@ -1,0 +1,98 @@
+/* Obsidian and Signal Design Tokens (BLUEPRINT Section 3) */
+:root {
+  /* Core dark surfaces */
+  --bg: #07080b;
+  --surface-1: #0e1117;
+  --surface-2: #151a23;
+  --surface-glass: rgba(14, 17, 23, 0.78);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --inner-highlight: rgba(255, 255, 255, 0.04);
+
+  /* Text */
+  --text: #e8eaf0;
+  --text-muted: #8a93a6;
+
+  /* Signal & semantic accents */
+  --signal: #c6f24e;
+  --signal-hover: #d3f76f;
+  --signal-ink: #0b1200;
+  --cool: #7c9cff;
+  --danger: #ff6b6b;
+  --warn: #ffb454;
+  --ok: #4fe3a1;
+
+  /* Recruiter mode (paper-like) */
+  --paper: #fafaf7;
+  --paper-surface: #ffffff;
+  --paper-border: #e3e2dc;
+  --ink: #14161a;
+  --ink-muted: #525866;
+
+  /* Typography */
+  --font-sans: 'Geist', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: 'Instrument Serif', Georgia, Cambria, 'Times New Roman', serif;
+
+  /* Radius scale */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-hover: 120ms;
+  --dur-state: 220ms;
+  --dur-layout: 420ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-hover: 0ms;
+    --dur-state: 0ms;
+    --dur-layout: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.font-mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hairline-card {
+  background-color: var(--surface-1);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 0 var(--inner-highlight);
+}
+
+.floating-glass {
+  background-color: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 var(--inner-highlight);
+}

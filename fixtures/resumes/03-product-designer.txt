@@ -1,0 +1,25 @@
+MATEO DELGADO
+Product & Systems Designer
+mateo.delgado@example.invalid | +1 (555) 014-2890 | Portland, OR | mateodelgado.example.invalid
+
+PROFILE
+Product designer specializing in developer tools, design systems, and spatial interfaces. 6 years shipping accessible web software.
+
+EXPERIENCE
+Staff Product Designer — Quarry Design Tools (2023 – Present)
+• Architected a tokenized dark-first design system (42 accessible components, WCAG AA verified) adopted across 4 product squads.
+• Redesigned onboarding flow, increasing first-publish activation within 10 minutes from 31% to 54%.
+
+Product Designer — Birch Financial (2020 – 2023)
+• Designed mobile-first statement review workflows and high-contrast print/PDF exports for 90,000 monthly active users.
+• Conducted 35+ usability sessions and built interactive Framer prototypes for engineering handoff.
+
+SELECTED CASE STUDIES
+Quarry Canvas Inspector: Reduced property-editing clicks by 40% using keyboard-first command palettes.
+PaperTrail Export: Unified web and print typography into one CSS token pipeline.
+
+EDUCATION
+B.F.A. Communication Design, Pacific Northwest College of Art (2016 – 2020)
+
+TOOLS & SKILLS
+Figma, Design Systems, Accessibility (WCAG AA), CSS Tokens, Framer Motion, HTML/CSS, Prototyping

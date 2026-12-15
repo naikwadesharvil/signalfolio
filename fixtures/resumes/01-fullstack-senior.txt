@@ -1,0 +1,27 @@
+JORDAN VANCE
+Full-Stack Software Engineer · Seattle, WA
+jordan.vance@example.invalid | github.com/jordan-vance-synth | linkedin.com/in/jordan-vance-synth
+
+SUMMARY
+Full-stack engineer with 5 years of experience building TypeScript web applications, distributed job queues, and PostgreSQL-backed developer tools.
+
+EXPERIENCE
+Senior Software Engineer, Northwind Telemetry (2024 – Present)
+- Rebuilt ingestion pipeline in TypeScript and PostgreSQL, reducing p95 latency from 420ms to 110ms across 18M daily events.
+- Led migration of customer dashboard to React 19 and Vite, cutting initial JS bundle size by 38%.
+- Mentored 3 junior engineers and authored the internal API schema contract guidelines.
+
+Software Engineer, Harbor Cloud Systems (2021 – 2024)
+- Built role-based access control and audit logging for 1,200+ enterprise workspaces using Node.js and Redis.
+- Designed automated schema validation tests that caught 14 breaking contract changes prior to release.
+
+PROJECTS
+TraceLite — Open-source lightweight request tracer
+- Built in TypeScript and SQLite; reached 850 GitHub stars and 12 community contributors.
+- Implemented zero-dependency flamegraph export to standalone HTML.
+
+EDUCATION
+B.S. in Computer Science, Cascade State University (2017 – 2021)
+
+SKILLS
+TypeScript, React, Node.js, PostgreSQL, Hono, Drizzle ORM, Docker, Playwright, Vitest

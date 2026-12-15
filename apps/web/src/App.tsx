@@ -17,12 +17,14 @@ import { AnalyticsPage } from './pages/AnalyticsPage.js';
 import {
   PortfoliosPage,
   SettingsPage,
-  TemplatesPage,
 } from './pages/SecondaryPages.js';
 import type { AuthUser, NavDestination, OverviewPayload } from './types.js';
 
 const LazyEditorPage = lazy(() =>
   import('./pages/EditorPage.js').then((m) => ({ default: m.EditorPage })),
+);
+const LazyTemplatesPage = lazy(() =>
+  import('./pages/TemplatesPage.js').then((m) => ({ default: m.TemplatesPage })),
 );
 
 interface MePayload {
@@ -318,7 +320,21 @@ function WorkspaceApp() {
                     onGoManual={() => setActiveNav('career-profile')}
                   />
                 )}
-                {activeNav === 'templates' && <TemplatesPage />}
+                {activeNav === 'templates' && (
+                  <Suspense
+                    fallback={
+                      <div className="h-[460px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
+                        Loading 3D Templates studio...
+                      </div>
+                    }
+                  >
+                    <LazyTemplatesPage
+                      overview={overview}
+                      onApplied={loadOverview}
+                      onOpenEditor={(id) => setEditingPortfolioId(id)}
+                    />
+                  </Suspense>
+                )}
                 {activeNav === 'analytics' && <AnalyticsPage />}
                 {activeNav === 'settings' && (
                   <SettingsPage

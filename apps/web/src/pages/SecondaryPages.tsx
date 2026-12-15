@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Download, ExternalLink, FolderKanban, Plus, ShieldCheck } from 'lucide-react';
+import { Download, ExternalLink, FolderKanban, Plus, ShieldCheck } from 'lucide-react';
 import { EmptyState, useToast } from '@signalfolio/ui';
 import { TailoredViewSection } from '../components/TailoredViewSection.js';
 import type { AuthUser, NavDestination, OverviewPayload } from '../types.js';
@@ -178,60 +178,6 @@ export function PortfoliosPage({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-export function TemplatesPage() {
-  const templates = [
-    {
-      key: 'constellation',
-      name: 'Constellation',
-      intensity: 'Standard 3D',
-      audience: 'Developers',
-      summary: 'Skills become stars sized by project & repo evidence; hovering lights up linked work.',
-    },
-    {
-      key: 'path',
-      name: 'Path',
-      intensity: 'Light 3D',
-      audience: 'Students & Early Career',
-      summary: 'Career timeline rendered as a continuous spatial route with milestone landmarks.',
-    },
-    {
-      key: 'gallery',
-      name: 'Gallery',
-      intensity: 'Cinematic 3D',
-      audience: 'Designers',
-      summary: 'Projects staged as framed architectural obsidian rooms sized by measured impact.',
-    },
-  ];
-
-  return (
-    <div className="space-y-5">
-      <div className="hairline-card rounded-2xl p-6">
-        <h1 className="text-xl font-semibold tracking-tight">3D Templates</h1>
-        <p className="text-xs text-[var(--text-muted)] mt-1">
-          Curated procedural scenes built from your Career Profile. Every template ships with a semantic DOM mirror and 2D Recruiter mode.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {templates.map((tpl) => (
-          <div key={tpl.key} className="hairline-card rounded-2xl p-5 space-y-3">
-            <div className="h-32 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center">
-              <Box className="w-7 h-7 text-[var(--signal)]" />
-            </div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-medium">{tpl.name}</h2>
-              <span className="font-mono-data text-[10px] px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
-                {tpl.intensity}
-              </span>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">{tpl.summary}</p>
-            <div className="text-[11px] font-mono-data text-[var(--cool)]">Best for: {tpl.audience}</div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

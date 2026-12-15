@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { and, desc, eq } from 'drizzle-orm';
@@ -17,7 +20,11 @@ import {
   extractClaimsFromProfile,
   type HealthCheckResult,
 } from '@signalfolio/ai';
-import { exportResumePdfBuffer } from '@signalfolio/exporters';
+import {
+  exportResumeDocxBuffer,
+  exportResumePdfBuffer,
+  exportStaticSiteZipBuffer,
+} from '@signalfolio/exporters';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import {
@@ -518,6 +525,78 @@ export function createProtectedRoutes(
     c.header('Content-Type', 'application/pdf');
     c.header('Content-Disposition', 'attachment; filename="resume-ats.pdf"');
     return c.body(pdfBytes as Uint8Array<ArrayBuffer>);
+  });
+
+  router.get('/career-profile/export/docx', async (c) => {
+    const user = requireAuth(c);
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const docxBytes = await exportResumeDocxBuffer(row.doc);
+    c.header(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    c.header('Content-Disposition', 'attachment; filename="resume-ats.docx"');
+    return c.body(docxBytes as Uint8Array<ArrayBuffer>);
+  });
+
+  router.get('/portfolios/:id/export/zip', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.json({ error: 'not_found' }, 404);
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.id, port.careerProfileId))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 400);
+
+    let portfolioDoc = port.draftDoc;
+    if (port.currentSnapshotId) {
+      const snapRows = await dbCtx.db
+        .select()
+        .from(portfolioSnapshots)
+        .where(eq(portfolioSnapshots.id, port.currentSnapshotId))
+        .limit(1);
+      if (snapRows[0]) portfolioDoc = snapRows[0].doc;
+    }
+
+    const sceneBundlePath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../../packages/scenes/dist-bundle/sf-scene.js',
+    );
+    const sceneBundleBytes = await fs.readFile(sceneBundlePath).catch(() => null);
+
+    const zipBytes = await exportStaticSiteZipBuffer({
+      profile: cp.doc,
+      portfolio: portfolioDoc,
+      canonicalUrl: `https://${port.subdomain}.example.invalid`,
+      sceneBundleBytes,
+    });
+
+    c.header('Content-Type', 'application/zip');
+    c.header(
+      'Content-Disposition',
+      `attachment; filename="${port.subdomain}-static-site.zip"`,
+    );
+    return c.body(zipBytes as Uint8Array<ArrayBuffer>);
   });
 
   router.get('/portfolios', async (c) => {

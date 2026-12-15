@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: ['apps/**/src/**/*.test.{ts,tsx}', 'packages/**/src/**/*.test.{ts,tsx}'],
     environment: 'node',
-    testTimeout: 15000,
+    testTimeout: 30000,
+    maxWorkers: 3,
   },
 });

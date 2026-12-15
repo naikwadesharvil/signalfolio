@@ -190,6 +190,22 @@ function WorkspaceApp() {
           window.location.href = '/api/career-profile/export/json';
         },
       },
+      {
+        id: 'act-export-docx',
+        group: 'Export',
+        label: 'Download DOCX Resume',
+        onSelect: () => {
+          window.location.href = '/api/career-profile/export/docx';
+        },
+      },
+      {
+        id: 'act-export-pdf',
+        group: 'Export',
+        label: 'Download ATS PDF Resume',
+        onSelect: () => {
+          window.location.href = '/api/career-profile/export/pdf';
+        },
+      },
     ],
     [],
   );

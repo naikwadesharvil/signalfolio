@@ -137,15 +137,26 @@ export function PortfoliosPage({
                   Palette: {p.draftDoc.palette}
                 </span>
               </div>
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpenEditor(p.id)}
-                  className="px-3 py-1 rounded-md font-semibold"
-                  style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
-                >
-                  Open editor
-                </button>
+              <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between text-xs gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditor(p.id)}
+                    className="px-3 py-1 rounded-md font-semibold"
+                    style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+                  >
+                    Open editor
+                  </button>
+                  <a
+                    href={`/api/portfolios/${p.id}/export/zip`}
+                    download={`${p.subdomain}-static-site.zip`}
+                    data-testid={`export-zip-${p.subdomain}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-2)] hover:border-[var(--signal)]"
+                  >
+                    <Download className="w-3 h-3 text-[var(--signal)]" />
+                    Static ZIP
+                  </a>
+                </div>
                 {p.status === 'published' || p.status === 'has_changes' ? (
                   <a
                     href={`http://${p.subdomain}.localhost:5173`}
@@ -288,6 +299,22 @@ export function SettingsPage({
             >
               <Download className="w-3.5 h-3.5" />
               JSON Resume
+            </a>
+            <a
+              href="/api/career-profile/export/docx"
+              download="resume-ats.docx"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs hover:border-[var(--signal)]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              DOCX Resume
+            </a>
+            <a
+              href="/api/career-profile/export/pdf"
+              download="resume-ats.pdf"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs hover:border-[var(--signal)]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              ATS PDF
             </a>
             <a
               href="/api/account/export"

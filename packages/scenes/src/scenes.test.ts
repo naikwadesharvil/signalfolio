@@ -44,17 +44,19 @@ describe('@signalfolio/scenes (Phase A5 Constellation & Budgets)', () => {
     ],
   };
 
-  it('computes deterministic data-driven layout and stays within triangle/particle budgets', () => {
+  it('computes deterministic data-driven layout and stays within triangle/particle budgets for all 3 templates', () => {
     const layout = computeConstellationLayout(sampleData);
     expect(layout.skills.length).toBe(2);
     expect(layout.projects.length).toBe(2);
     expect(layout.edges.length).toBe(4);
     expect(layout.skills[0]!.radius).toBeGreaterThan(layout.skills[1]!.radius);
 
-    for (const tier of ['high', 'medium', 'low'] as const) {
-      const budget = estimateConstellationBudgets(sampleData, tier);
-      expect(budget.triangles).toBeLessThanOrEqual(SCENE_BUDGETS.maxTriangles);
-      expect(budget.particles).toBeLessThanOrEqual(SCENE_BUDGETS.maxParticles);
+    for (const tpl of ['constellation', 'path', 'gallery'] as const) {
+      for (const tier of ['high', 'medium', 'low'] as const) {
+        const budget = estimateConstellationBudgets({ ...sampleData, templateKey: tpl }, tier);
+        expect(budget.triangles).toBeLessThanOrEqual(SCENE_BUDGETS.maxTriangles);
+        expect(budget.particles).toBeLessThanOrEqual(SCENE_BUDGETS.maxParticles);
+      }
     }
   });
 

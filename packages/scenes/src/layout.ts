@@ -33,6 +33,36 @@ export interface ConstellationLayout {
   edges: ConstellationEdge[];
 }
 
+export interface PathLandmark {
+  id: string;
+  kind: 'role' | 'project';
+  title: string;
+  subtitle: string;
+  dateLabel: string;
+  position: [number, number, number];
+  height: number;
+}
+
+export interface PathLayout {
+  waypoints: Array<[number, number, number]>;
+  landmarks: PathLandmark[];
+}
+
+export interface GalleryFrame {
+  id: string;
+  title: string;
+  subtitle: string;
+  outcome?: string;
+  position: [number, number, number];
+  rotationY: number;
+  width: number;
+  height: number;
+}
+
+export interface GalleryLayout {
+  frames: GalleryFrame[];
+}
+
 const DENSITY_SPREAD: Record<SceneDensity, number> = {
   compact: 0.82,
   balanced: 1.0,
@@ -109,6 +139,89 @@ export function computeConstellationLayout(data: SceneData): ConstellationLayout
   return { skills, projects, edges };
 }
 
+export function computePathLayout(data: SceneData): PathLayout {
+  const spread = DENSITY_SPREAD[data.density] ?? 1.0;
+  const combined: Array<{
+    id: string;
+    kind: 'role' | 'project';
+    title: string;
+    subtitle: string;
+    dateLabel: string;
+    weight: number;
+  }> = [
+    ...data.experience.map((e) => ({
+      id: e.id,
+      kind: 'role' as const,
+      title: e.role,
+      subtitle: e.company,
+      dateLabel: e.startDate,
+      weight: 1.2,
+    })),
+    ...data.projects.slice(0, 6).map((p) => ({
+      id: p.id,
+      kind: 'project' as const,
+      title: p.name,
+      subtitle: p.outcome || p.tagline || p.techStack.join(', '),
+      dateLabel: 'Project',
+      weight: p.outcome ? 1.0 : 0.75,
+    })),
+  ];
+
+  const items = combined.slice(0, 10);
+  const total = Math.max(1, items.length);
+  const waypoints: Array<[number, number, number]> = [];
+  const landmarks: PathLandmark[] = [];
+
+  items.forEach((item, idx) => {
+    const t = total === 1 ? 0 : idx / (total - 1) - 0.5;
+    const x = t * 6.4 * spread;
+    const y = Math.sin(idx * 0.85) * 0.45 * spread;
+    const z = Math.cos(idx * 1.1) * 1.15 * spread;
+    waypoints.push([x, y, z]);
+    landmarks.push({
+      id: item.id,
+      kind: item.kind,
+      title: item.title,
+      subtitle: item.subtitle,
+      dateLabel: item.dateLabel,
+      position: [x, y, z],
+      height: 0.6 + item.weight * 0.45,
+    });
+  });
+
+  if (waypoints.length < 2) {
+    waypoints.unshift([-2.2, 0, 0]);
+    waypoints.push([2.2, 0, 0]);
+  }
+
+  return { waypoints, landmarks };
+}
+
+export function computeGalleryLayout(data: SceneData): GalleryLayout {
+  const spread = DENSITY_SPREAD[data.density] ?? 1.0;
+  const items = data.projects.slice(0, 8);
+  const frames: GalleryFrame[] = items.map((proj, idx) => {
+    const side = idx % 2 === 0 ? -1 : 1;
+    const row = Math.floor(idx / 2);
+    const z = (1.6 - row * 2.1) * spread;
+    const x = side * 1.85 * spread;
+    const importance = proj.outcome ? 1.25 : 0.95;
+
+    return {
+      id: proj.id,
+      title: proj.name,
+      subtitle: proj.tagline || proj.techStack.join(', '),
+      outcome: proj.outcome,
+      position: [x, 0.2, z],
+      rotationY: side * -0.45,
+      width: 1.35 * importance,
+      height: 1.65 * importance,
+    };
+  });
+
+  return { frames };
+}
+
 export function getStarfieldCount(tier: QualityTier): number {
   if (tier === 'high') return 1100;
   if (tier === 'medium') return 450;
@@ -119,9 +232,22 @@ export function estimateConstellationBudgets(
   data: SceneData,
   tier: QualityTier,
 ): { triangles: number; particles: number } {
-  const layout = computeConstellationLayout(data);
   const starInstances = getStarfieldCount(tier);
-  // Icosahedron detail=1 has 80 triangles; octahedron detail=0 has 8 triangles; star tetrahedron has 4 triangles
+  if (data.templateKey === 'path') {
+    const path = computePathLayout(data);
+    return {
+      triangles: path.landmarks.length * 48 + 384 + starInstances * 4,
+      particles: starInstances,
+    };
+  }
+  if (data.templateKey === 'gallery') {
+    const gallery = computeGalleryLayout(data);
+    return {
+      triangles: gallery.frames.length * 36 + 64 + starInstances * 4,
+      particles: starInstances,
+    };
+  }
+  const layout = computeConstellationLayout(data);
   const skillTriangles = layout.skills.length * 80;
   const projectTriangles = layout.projects.length * 20;
   const starTriangles = starInstances * 4;

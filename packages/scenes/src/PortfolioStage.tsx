@@ -9,6 +9,8 @@ import {
 } from './types.js';
 import { isWebGLAvailable, useAutoQualityTier, usePrefersReducedMotion } from './quality.js';
 import { ConstellationScene } from './ConstellationScene.js';
+import { PathScene } from './PathScene.js';
+import { GalleryScene } from './GalleryScene.js';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -105,8 +107,16 @@ export function PortfolioStage({
         subtitle: `${skill.evidenceIds.length} linked evidence item${skill.evidenceIds.length === 1 ? '' : 's'}`,
       };
     }
+    const exp = data.experience.find((e) => e.id === activeId);
+    if (exp) {
+      return {
+        kind: 'Role Landmark',
+        title: exp.role,
+        subtitle: `${exp.company} (${exp.startDate})`,
+      };
+    }
     return null;
-  }, [activeId, data.projects, data.skills]);
+  }, [activeId, data.projects, data.skills, data.experience]);
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
   const dprCap =
@@ -171,16 +181,40 @@ export function PortfolioStage({
             frameloop={reducedMotion ? 'demand' : 'always'}
             gl={{ antialias: effectiveTier !== 'low', powerPreference: 'high-performance' }}
           >
-            <ConstellationScene
-              data={data}
-              tier={effectiveTier}
-              reducedMotion={reducedMotion}
-              selectedId={selectedId}
-              hoveredId={hoveredId}
-              onSelect={handleSelect}
-              onHover={setHoveredId}
-              onDowngradeTier={handleDowngrade}
-            />
+            {data.templateKey === 'path' ? (
+              <PathScene
+                data={data}
+                tier={effectiveTier}
+                reducedMotion={reducedMotion}
+                selectedId={selectedId}
+                hoveredId={hoveredId}
+                onSelect={handleSelect}
+                onHover={setHoveredId}
+                onDowngradeTier={handleDowngrade}
+              />
+            ) : data.templateKey === 'gallery' ? (
+              <GalleryScene
+                data={data}
+                tier={effectiveTier}
+                reducedMotion={reducedMotion}
+                selectedId={selectedId}
+                hoveredId={hoveredId}
+                onSelect={handleSelect}
+                onHover={setHoveredId}
+                onDowngradeTier={handleDowngrade}
+              />
+            ) : (
+              <ConstellationScene
+                data={data}
+                tier={effectiveTier}
+                reducedMotion={reducedMotion}
+                selectedId={selectedId}
+                hoveredId={hoveredId}
+                onSelect={handleSelect}
+                onHover={setHoveredId}
+                onDowngradeTier={handleDowngrade}
+              />
+            )}
           </Canvas>
         ) : (
           fallbackView
@@ -334,7 +368,34 @@ export function PortfolioStage({
           paddingBottom: '2px',
         }}
       >
-        {data.skills.slice(0, 6).map((skill) => {
+        {data.templateKey === 'path' &&
+          data.experience.slice(0, 4).map((exp) => {
+            const active = selectedId === exp.id;
+            return (
+              <button
+                key={exp.id}
+                type="button"
+                onClick={() => handleSelect(active ? null : exp.id)}
+                onFocus={() => setHoveredId(exp.id)}
+                onBlur={() => setHoveredId(null)}
+                style={{
+                  flexShrink: 0,
+                  padding: '4px 10px',
+                  borderRadius: '999px',
+                  fontSize: '11px',
+                  fontFamily: 'ui-monospace, monospace',
+                  border: `1px solid ${active ? palette.accent : 'rgba(255,255,255,0.14)'}`,
+                  backgroundColor: active ? palette.accent : 'rgba(14,17,23,0.86)',
+                  color: active ? '#0B1200' : '#E8EAF0',
+                  cursor: 'pointer',
+                }}
+              >
+                ● {exp.company}
+              </button>
+            );
+          })}
+        {data.templateKey === 'constellation' &&
+          data.skills.slice(0, 6).map((skill) => {
           const active = selectedId === skill.id;
           return (
             <button

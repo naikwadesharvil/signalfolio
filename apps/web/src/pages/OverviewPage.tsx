@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { ArrowRight, CheckCircle2, CircleAlert, ExternalLink, FileUp, Sparkles } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton } from '@signalfolio/ui';
+import { HealthScorePanel } from '../components/HealthScorePanel.js';
 import type { NavDestination, OverviewPayload } from '../types.js';
 
 interface OverviewPageProps {
@@ -21,6 +23,10 @@ export function OverviewPage({
   onNewPortfolio,
   onOpenEditor,
 }: OverviewPageProps) {
+  const [selectedHealthPortfolioId, setSelectedHealthPortfolioId] = useState<string>('');
+  const activeHealthPortfolio =
+    data?.portfolios.find((p) => p.id === selectedHealthPortfolioId) ?? data?.portfolios[0];
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -215,6 +221,33 @@ export function OverviewPage({
                 </ul>
               )}
             </section>
+
+            {activeHealthPortfolio && (
+              <div className="space-y-2">
+                {data.portfolios.length > 1 && (
+                  <div className="flex items-center justify-end gap-2 text-xs">
+                    <span className="text-[var(--text-muted)]">Auditing portfolio:</span>
+                    <select
+                      aria-label="Select portfolio for health score"
+                      value={activeHealthPortfolio.id}
+                      onChange={(e) => setSelectedHealthPortfolioId(e.target.value)}
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs"
+                    >
+                      {data.portfolios.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title} ({p.subdomain}.localhost)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <HealthScorePanel
+                  portfolioId={activeHealthPortfolio.id}
+                  portfolioTitle={activeHealthPortfolio.title}
+                  onFixed={onRetry}
+                />
+              </div>
+            )}
           </div>
 
           {/* Right 1/3: Ready for recruiters checklist */}

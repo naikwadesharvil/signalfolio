@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { and, desc, eq } from 'drizzle-orm';
 import {
@@ -9,7 +10,12 @@ import {
   type CareerProfileDoc,
 } from '@signalfolio/schema';
 import { renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
-import { extractClaimsFromProfile } from '@signalfolio/ai';
+import {
+  applyHealthFix,
+  evaluatePortfolioHealth,
+  extractClaimsFromProfile,
+  type HealthCheckResult,
+} from '@signalfolio/ai';
 import { exportResumePdfBuffer } from '@signalfolio/exporters';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
@@ -604,6 +610,144 @@ export function createProtectedRoutes(
       .returning();
 
     return c.json({ portfolio: updated, claims: nextClaims });
+  });
+
+  router.get('/portfolios/:id/health', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.json({ error: 'not_found' }, 404);
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.id, port.careerProfileId))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 400);
+
+    const renderedHtml = renderPortfolioHtml({
+      profile: cp.doc,
+      portfolio: port.draftDoc,
+      mode: 'recruiter',
+      canonicalUrl: `http://${port.subdomain}.localhost`,
+    });
+    const estimatedHtmlBytes = gzipSync(Buffer.from(renderedHtml, 'utf8')).length;
+    const health = evaluatePortfolioHealth(cp.doc, port.draftDoc, {
+      estimatedHtmlBytes,
+      fallbackEmail: user.email,
+    });
+    return c.json({ health });
+  });
+
+  router.post('/portfolios/:id/health/fix', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        fixId: z.enum([
+          'contact-method',
+          'valid-links',
+          'media-alt-text',
+          'page-weight',
+          'strong-verbs',
+          'quantified-metrics',
+          'seo-metadata',
+        ]),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error' }, 400);
+    }
+
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.json({ error: 'not_found' }, 404);
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.id, port.careerProfileId))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 400);
+
+    const fixResult = applyHealthFix(
+      cp.doc,
+      port.draftDoc,
+      parsed.data.fixId as HealthCheckResult['id'],
+      { fallbackEmail: user.email },
+    );
+
+    let nextCp = cp;
+    let nextPort = port;
+
+    if (fixResult.profileChanged) {
+      const validatedCp = CareerProfileDocSchema.parse(fixResult.profile);
+      const [updatedCp] = await dbCtx.db
+        .update(careerProfiles)
+        .set({ doc: validatedCp, updatedAt: new Date() })
+        .where(and(eq(careerProfiles.id, cp.id), eq(careerProfiles.userId, user.id)))
+        .returning();
+      if (updatedCp) {
+        nextCp = updatedCp;
+        await dbCtx.db.insert(careerProfileRevisions).values({
+          careerProfileId: cp.id,
+          userId: user.id,
+          doc: validatedCp,
+          source: `health-fix:${parsed.data.fixId}`,
+        });
+      }
+    }
+
+    if (fixResult.portfolioChanged) {
+      const validatedPort = PortfolioDocSchema.parse(fixResult.portfolio);
+      const [updatedPort] = await dbCtx.db
+        .update(portfolios)
+        .set({
+          draftDoc: validatedPort,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(portfolios.id, port.id), eq(portfolios.userId, user.id)))
+        .returning();
+      if (updatedPort) nextPort = updatedPort;
+    }
+
+    const renderedHtml = renderPortfolioHtml({
+      profile: nextCp.doc,
+      portfolio: nextPort.draftDoc,
+      mode: 'recruiter',
+      canonicalUrl: `http://${nextPort.subdomain}.localhost`,
+    });
+    const estimatedHtmlBytes = gzipSync(Buffer.from(renderedHtml, 'utf8')).length;
+    const health = evaluatePortfolioHealth(nextCp.doc, nextPort.draftDoc, {
+      estimatedHtmlBytes,
+      fallbackEmail: user.email,
+    });
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'portfolio.health.fix',
+      target: port.id,
+      meta: { fixId: parsed.data.fixId, summary: fixResult.summary },
+    });
+
+    return c.json({
+      health,
+      portfolio: nextPort,
+      careerProfile: nextCp,
+      summary: fixResult.summary,
+    });
   });
 
   router.delete('/portfolios/:id', async (c) => {

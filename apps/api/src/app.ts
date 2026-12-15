@@ -16,6 +16,7 @@ import { createImportRoutes } from './import/routes.js';
 import { createPublicPortfolioRoutes } from './routes/public-portfolio.js';
 import { createAiRoutes } from './ai/routes.js';
 import { createShareLinkRoutes } from './routes/share-links.js';
+import { createAccountRoutes } from './routes/account.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -40,6 +41,13 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
       credentials: true,
     }),
   );
+
+  app.use('/api/*', async (c, next) => {
+    await next();
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('X-Frame-Options', 'SAMEORIGIN');
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  });
 
   app.use('/api/*', createSessionMiddleware(dbCtx));
 
@@ -71,6 +79,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/auth', createAuthRoutes(dbCtx));
   app.route('/api/import', createImportRoutes(dbCtx, storage));
   app.route('/api/ai', createAiRoutes(dbCtx));
+  app.route('/api/account', createAccountRoutes(dbCtx, storage));
   app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createProtectedRoutes(dbCtx, storage));
   app.route('/', createPublicPortfolioRoutes(dbCtx, storage));

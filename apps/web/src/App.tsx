@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CommandPalette,
@@ -304,7 +304,15 @@ function WorkspaceApp() {
                 )}
                 {activeNav === 'templates' && <TemplatesPage />}
                 {activeNav === 'analytics' && <AnalyticsPage />}
-                {activeNav === 'settings' && <SettingsPage user={me.user} />}
+                {activeNav === 'settings' && (
+                  <SettingsPage
+                    user={me.user}
+                    onAccountDeleted={() => {
+                      setOverview(null);
+                      void loadMe();
+                    }}
+                  />
+                )}
               </>
             )}
           </motion.div>
@@ -320,10 +328,48 @@ function WorkspaceApp() {
   );
 }
 
+class GlobalErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  override state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message };
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="min-h-screen flex items-center justify-center p-6"
+          style={{ backgroundColor: DESIGN_TOKENS.bg, color: DESIGN_TOKENS.text }}
+        >
+          <div className="max-w-md hairline-card rounded-2xl p-6 space-y-3">
+            <h1 className="text-lg font-semibold">Unexpected interface error</h1>
+            <p className="text-xs text-[var(--text-muted)]">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-lg text-xs font-semibold"
+              style={{ backgroundColor: DESIGN_TOKENS.signal, color: DESIGN_TOKENS.signalInk }}
+            >
+              Reload workspace
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   return (
-    <ToastProvider>
-      <WorkspaceApp />
-    </ToastProvider>
+    <GlobalErrorBoundary>
+      <ToastProvider>
+        <WorkspaceApp />
+      </ToastProvider>
+    </GlobalErrorBoundary>
   );
 }

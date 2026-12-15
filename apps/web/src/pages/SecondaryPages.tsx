@@ -236,7 +236,37 @@ export function AnalyticsPage() {
   );
 }
 
-export function SettingsPage({ user }: { user: AuthUser }) {
+export function SettingsPage({
+  user,
+  onAccountDeleted,
+}: {
+  user: AuthUser;
+  onAccountDeleted?: () => void;
+}) {
+  const { pushToast } = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/account', { method: 'DELETE', credentials: 'include' });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.message ?? json.error ?? 'Could not delete account');
+      pushToast({ title: 'Account deleted', tone: 'info' });
+      onAccountDeleted?.();
+    } catch (err) {
+      pushToast({
+        title: 'Deletion blocked',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'warn',
+      });
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="hairline-card rounded-2xl p-6 space-y-4">
@@ -259,17 +289,70 @@ export function SettingsPage({ user }: { user: AuthUser }) {
         <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
             <ShieldCheck className="w-4 h-4 text-[var(--ok)]" />
-            <span>Leave-any-time promise: full JSON Resume export is always free.</span>
+            <span>Leave-any-time promise: full JSON Resume &amp; account archive exports are free.</span>
           </div>
-          <a
-            href="/api/career-profile/export/json"
-            download="career-profile.json"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs hover:border-[var(--signal)]"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export JSON Resume
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/api/career-profile/export/json"
+              download="career-profile.json"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs hover:border-[var(--signal)]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              JSON Resume
+            </a>
+            <a
+              href="/api/account/export"
+              download="signalfolio-account-export.json"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs hover:border-[var(--signal)]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Full Account Archive
+            </a>
+          </div>
         </div>
+      </div>
+
+      <div className="hairline-card rounded-2xl p-6 space-y-3">
+        <h2 className="text-sm font-medium">Privacy &amp; Data Handling</h2>
+        <ul className="space-y-1.5 text-xs text-[var(--text-muted)] list-disc pl-4">
+          <li>Resume PDFs/DOCX are extracted locally and raw uploads are deleted after confirmation.</li>
+          <li>AI telemetry logs token/cost counts only — never raw prompt text.</li>
+          <li>Published portfolios use zero third-party tracking cookies.</li>
+        </ul>
+      </div>
+
+      <div className="hairline-card rounded-2xl p-6 border-[var(--danger)]/30 space-y-3">
+        <h2 className="text-sm font-medium text-[var(--danger)]">Danger Zone</h2>
+        <p className="text-xs text-[var(--text-muted)]">
+          Deleting your account revokes all sessions and share links and purges stored files.
+        </p>
+        {!confirmDelete ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="px-3.5 py-1.5 rounded-lg border border-[var(--danger)]/40 text-xs text-[var(--danger)] hover:bg-[var(--danger)]/10"
+          >
+            Delete account
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => void handleDeleteAccount()}
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+            >
+              {deleting ? 'Deleting...' : 'Confirm permanent deletion'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

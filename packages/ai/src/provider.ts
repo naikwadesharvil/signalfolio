@@ -100,41 +100,47 @@ export class OllamaAiProvider implements AiProvider {
       const res = await fetch(`${this.baseUrl}/api/tags`, {
         signal: AbortSignal.timeout(800),
       });
-      return res.ok;
+      if (!res.ok) return false;
+      const data = (await res.json()) as { models?: Array<{ name?: string }> };
+      return Array.isArray(data.models) && data.models.some((m) => m.name?.startsWith(this.model));
     } catch {
       return false;
     }
   }
 
   async generateText(systemPrompt: string, userInput: string): Promise<AiTextResponse> {
-    const res = await fetch(`${this.baseUrl}/api/chat`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(12000),
-      body: JSON.stringify({
-        model: this.model,
-        stream: false,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userInput },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`Ollama returned ${res.status}`);
+    try {
+      const res = await fetch(`${this.baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          model: this.model,
+          stream: false,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userInput },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Ollama returned ${res.status}`);
+      }
+      const json = (await res.json()) as { message?: { content?: string } };
+      const text = json.message?.content?.trim() ?? '';
+      return {
+        text,
+        usage: {
+          provider: 'ollama',
+          model: this.model,
+          inputTokens: estimateTokens(systemPrompt + userInput),
+          outputTokens: estimateTokens(text),
+          costMicros: 0,
+        },
+      };
+    } catch {
+      return new MockAiProvider().generateText(systemPrompt, userInput);
     }
-    const json = (await res.json()) as { message?: { content?: string } };
-    const text = json.message?.content?.trim() ?? '';
-    return {
-      text,
-      usage: {
-        provider: 'ollama',
-        model: this.model,
-        inputTokens: estimateTokens(systemPrompt + userInput),
-        outputTokens: estimateTokens(text),
-        costMicros: 0,
-      },
-    };
   }
 
   async generateStructured<T>(

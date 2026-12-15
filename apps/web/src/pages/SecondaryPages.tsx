@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Box, Download, ExternalLink, FolderKanban, Plus, ShieldCheck } from 'lucide-react';
 import { EmptyState, useToast } from '@signalfolio/ui';
+import { TailoredViewSection } from '../components/TailoredViewSection.js';
 import type { AuthUser, NavDestination, OverviewPayload } from '../types.js';
 
 export function PortfoliosPage({
@@ -161,6 +162,7 @@ export function PortfoliosPage({
                   </span>
                 )}
               </div>
+              <TailoredViewSection portfolioId={p.id} />
             </div>
           ))}
         </div>

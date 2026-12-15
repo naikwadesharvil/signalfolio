@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Download, ExternalLink, FolderKanban, Plus, ShieldCheck } from 'lucide-react';
 import { EmptyState, useToast } from '@signalfolio/ui';
+import { BillingDomainsPanel } from '../components/BillingDomainsPanel.js';
 import { TailoredViewSection } from '../components/TailoredViewSection.js';
-import type { AuthUser, NavDestination, OverviewPayload } from '../types.js';
+import type { AuthUser, NavDestination, OverviewPayload, PortfolioRow } from '../types.js';
 
 export function PortfoliosPage({
   data,
@@ -184,9 +185,13 @@ export function PortfoliosPage({
 
 export function SettingsPage({
   user,
+  portfolios = [],
+  onPlanChanged,
   onAccountDeleted,
 }: {
   user: AuthUser;
+  portfolios?: PortfolioRow[];
+  onPlanChanged?: () => void;
   onAccountDeleted?: () => void;
 }) {
   const { pushToast } = useToast();
@@ -273,6 +278,8 @@ export function SettingsPage({
           </div>
         </div>
       </div>
+
+      <BillingDomainsPanel portfolios={portfolios} onPlanChanged={onPlanChanged} />
 
       <div className="hairline-card rounded-2xl p-6 space-y-3">
         <h2 className="text-sm font-medium">Privacy &amp; Data Handling</h2>

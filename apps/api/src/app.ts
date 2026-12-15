@@ -19,6 +19,7 @@ import { createShareLinkRoutes } from './routes/share-links.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createTailoredViewRoutes } from './routes/tailored-views.js';
 import { createAnalyticsRoutes } from './routes/analytics.js';
+import { createBillingDomainsRoutes } from './routes/billing-domains.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -85,6 +86,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/account', createAccountRoutes(dbCtx, storage));
   app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createTailoredViewRoutes(dbCtx));
+  app.route('/api', createBillingDomainsRoutes(dbCtx));
   app.route('/api', createProtectedRoutes(dbCtx, storage));
   app.route('/', createPublicPortfolioRoutes(dbCtx, storage));
 

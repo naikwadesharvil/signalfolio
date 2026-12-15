@@ -631,6 +631,31 @@ export function createProtectedRoutes(
       return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
     }
 
+    if (user.plan !== 'pro') {
+      if (parsed.data.templateKey === 'gallery') {
+        return c.json(
+          {
+            error: 'pro_plan_required',
+            message: 'Gallery 3D template requires Pro plan (testable via local billing stub).',
+          },
+          403,
+        );
+      }
+      const existingOwned = await dbCtx.db
+        .select({ id: portfolios.id })
+        .from(portfolios)
+        .where(eq(portfolios.userId, user.id));
+      if (existingOwned.length >= 2) {
+        return c.json(
+          {
+            error: 'pro_plan_required',
+            message: 'Free plan supports up to 2 portfolios. Upgrade via local billing stub.',
+          },
+          403,
+        );
+      }
+    }
+
     const existingSub = await dbCtx.db
       .select()
       .from(portfolios)

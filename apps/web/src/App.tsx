@@ -354,6 +354,11 @@ function WorkspaceApp() {
                 {activeNav === 'settings' && (
                   <SettingsPage
                     user={me.user}
+                    portfolios={overview?.portfolios ?? []}
+                    onPlanChanged={() => {
+                      void loadMe();
+                      void loadOverview();
+                    }}
                     onAccountDeleted={() => {
                       setOverview(null);
                       void loadMe();

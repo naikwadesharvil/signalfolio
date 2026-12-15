@@ -6,6 +6,7 @@ import {
   PortfolioDocSchema,
   PortfolioSettingsSchema,
   createDefaultPortfolioDoc,
+  makeProvenance,
   toJsonResume,
   type CareerProfileDoc,
 } from '@signalfolio/schema';
@@ -287,6 +288,199 @@ export function createProtectedRoutes(
     });
 
     return c.json({ careerProfile: updated });
+  });
+
+  const JOURNAL_PROMPTS = [
+    'What did you ship, simplify, or unblock this month that had measurable impact?',
+    'Which technical bottleneck or tricky bug did you solve, and what metric moved?',
+    'What architecture trade-off or cross-team decision did you own recently?',
+    'What side project or prototype taught you something worth highlighting?',
+  ];
+
+  router.get('/career-profile/journal', async (c) => {
+    const user = requireAuth(c);
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return c.json({ error: 'not_found' }, 404);
+
+    const monthIdx = new Date().getUTCMonth() % JOURNAL_PROMPTS.length;
+    return c.json({
+      entries: row.doc.journal,
+      currentPrompt: JOURNAL_PROMPTS[monthIdx]!,
+      prompts: JOURNAL_PROMPTS,
+    });
+  });
+
+  router.post('/career-profile/journal', async (c) => {
+    const user = requireAuth(c);
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        prompt: z.string().min(1).max(300).optional(),
+        entry: z.string().min(3).max(2000),
+        date: z.string().max(40).optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return c.json({ error: 'not_found' }, 404);
+
+    const monthIdx = new Date().getUTCMonth() % JOURNAL_PROMPTS.length;
+    const newEntry = {
+      id: `jrn-${Date.now()}`,
+      date: parsed.data.date?.trim() || new Date().toISOString().slice(0, 7),
+      prompt: parsed.data.prompt?.trim() || JOURNAL_PROMPTS[monthIdx]!,
+      entry: parsed.data.entry.trim(),
+      promotedToProfile: false,
+    };
+
+    const nextDoc = CareerProfileDocSchema.parse({
+      ...row.doc,
+      journal: [newEntry, ...row.doc.journal],
+    });
+
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({ doc: nextDoc, updatedAt: new Date() })
+      .where(and(eq(careerProfiles.id, row.id), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: row.id,
+      userId: user.id,
+      doc: nextDoc,
+      source: 'journal',
+    });
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'career_profile.journal.add',
+      target: newEntry.id,
+      meta: { date: newEntry.date },
+    });
+
+    return c.json({ entry: newEntry, entries: nextDoc.journal, careerProfile: updated }, 201);
+  });
+
+  router.post('/career-profile/journal/:id/promote', async (c) => {
+    const user = requireAuth(c);
+    const entryId = c.req.param('id');
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        targetType: z.enum(['experience', 'project']),
+        targetId: z.string().optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return c.json({ error: 'not_found' }, 404);
+
+    const entry = row.doc.journal.find((j) => j.id === entryId);
+    if (!entry) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const nextDoc = structuredClone(row.doc);
+    const journalProv = makeProvenance('journal', { ref: `Journal ${entry.date}` });
+    let summary = '';
+
+    if (parsed.data.targetType === 'experience') {
+      const targetExp =
+        nextDoc.experience.find((e) => e.id === parsed.data.targetId) ?? nextDoc.experience[0];
+      if (!targetExp) {
+        return c.json({ error: 'no_experience_entry' }, 400);
+      }
+      targetExp.highlights.unshift({
+        id: `hl-jrn-${Date.now()}`,
+        text: entry.entry.slice(0, 480),
+        provenance: journalProv,
+      });
+      summary = `Promoted journal entry into ${targetExp.role} at ${targetExp.company}.`;
+    } else {
+      const targetProj = parsed.data.targetId
+        ? nextDoc.projects.find((p) => p.id === parsed.data.targetId)
+        : undefined;
+      if (targetProj) {
+        targetProj.highlights.unshift({
+          id: `ph-jrn-${Date.now()}`,
+          text: entry.entry.slice(0, 480),
+          provenance: journalProv,
+        });
+        summary = `Promoted journal entry into project "${targetProj.name}".`;
+      } else {
+        const titleGuess = entry.entry.split(/[.:]/)[0]?.slice(0, 60).trim() || `Milestone ${entry.date}`;
+        nextDoc.projects.unshift({
+          id: `proj-jrn-${Date.now()}`,
+          name: titleGuess,
+          tagline: `Monthly journal highlight (${entry.date})`,
+          description: entry.entry,
+          techStack: [],
+          highlights: [
+            {
+              id: `ph-jrn-${Date.now()}`,
+              text: entry.entry.slice(0, 480),
+              provenance: journalProv,
+            },
+          ],
+          media: [],
+          featured: false,
+          provenance: journalProv,
+        });
+        summary = `Created new project "${titleGuess}" from journal entry.`;
+      }
+    }
+
+    nextDoc.journal = nextDoc.journal.map((j) =>
+      j.id === entryId ? { ...j, promotedToProfile: true } : j,
+    );
+
+    const validated = CareerProfileDocSchema.parse(nextDoc);
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({ doc: validated, updatedAt: new Date() })
+      .where(and(eq(careerProfiles.id, row.id), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: row.id,
+      userId: user.id,
+      doc: validated,
+      source: 'journal-promote',
+    });
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'career_profile.journal.promote',
+      target: entryId,
+      meta: { targetType: parsed.data.targetType, summary },
+    });
+
+    return c.json({
+      careerProfile: updated,
+      entries: validated.journal,
+      summary,
+    });
   });
 
   router.get('/career-profile/export/json', async (c) => {

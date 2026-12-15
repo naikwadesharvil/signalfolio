@@ -19,9 +19,17 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorState, Skeleton, SourceChip, useToast } from '@signalfolio/ui';
+import { CareerJournalPanel } from '../components/CareerJournalPanel.js';
 import type { CareerProfileRow, RevisionSummary } from '../types.js';
 
-type ProfileSection = 'basics' | 'experience' | 'projects' | 'skills' | 'education' | 'awards';
+type ProfileSection =
+  | 'basics'
+  | 'experience'
+  | 'projects'
+  | 'skills'
+  | 'education'
+  | 'awards'
+  | 'journal';
 
 interface CareerProfilePageProps {
   onProfileSaved: () => void;
@@ -282,6 +290,7 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
     { id: 'skills', label: 'Skills', count: doc.skills.length },
     { id: 'education', label: 'Education', count: doc.education.length },
     { id: 'awards', label: 'Awards', count: doc.awards.length },
+    { id: 'journal', label: 'Career Journal', count: doc.journal.length },
   ];
 
   return (
@@ -991,6 +1000,16 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
                 ))
               )}
             </div>
+          )}
+
+          {activeSection === 'journal' && (
+            <CareerJournalPanel
+              doc={doc}
+              onUpdated={(nextDoc) => {
+                setDoc(nextDoc);
+                onProfileSaved();
+              }}
+            />
           )}
         </div>
 

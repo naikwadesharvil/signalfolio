@@ -46,7 +46,11 @@ export function createPublicPortfolioRoutes(
       .limit(1);
 
     const port = rows[0];
-    if (!port || port.status !== 'published' || !port.currentSnapshotId) {
+    if (
+      !port ||
+      (port.status !== 'published' && port.status !== 'has_changes') ||
+      !port.currentSnapshotId
+    ) {
       return null;
     }
 

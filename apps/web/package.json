@@ -12,6 +12,7 @@
     "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@signalfolio/renderer": "workspace:*",
     "@signalfolio/scenes": "workspace:*",
     "@signalfolio/schema": "workspace:*",
     "@signalfolio/ui": "workspace:*",

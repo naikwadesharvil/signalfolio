@@ -11,6 +11,7 @@ import { AppShell } from './components/AppShell.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
 import { ImportPage } from './pages/ImportPage.js';
+import { EditorPage } from './pages/EditorPage.js';
 import {
   AnalyticsPage,
   PortfoliosPage,
@@ -31,6 +32,7 @@ function WorkspaceApp() {
   const [me, setMe] = useState<MePayload | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [activeNav, setActiveNav] = useState<NavDestination>('overview');
+  const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -336,51 +338,70 @@ function WorkspaceApp() {
       <AppShell
         user={me.user}
         activeNav={activeNav}
-        onNavigate={setActiveNav}
+        onNavigate={(dest) => {
+          setEditingPortfolioId(null);
+          setActiveNav(dest);
+        }}
         onOpenCommandPalette={() => setPaletteOpen(true)}
-        onNewPortfolio={() => setActiveNav('portfolios')}
+        onNewPortfolio={() => {
+          setEditingPortfolioId(null);
+          setActiveNav('portfolios');
+        }}
         onLogout={handleLogout}
       >
         <AnimatePresence mode="wait">
           <motion.div
-            key={activeNav}
+            key={editingPortfolioId ? `editor-${editingPortfolioId}` : activeNav}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           >
-            {activeNav === 'overview' && (
-              <OverviewPage
-                data={overview}
-                loading={overviewLoading}
-                error={overviewError}
-                onRetry={loadOverview}
-                onNavigate={setActiveNav}
-                onNewPortfolio={() => setActiveNav('portfolios')}
+            {editingPortfolioId ? (
+              <EditorPage
+                portfolioId={editingPortfolioId}
+                careerProfile={overview?.careerProfile?.doc ?? null}
+                onBack={() => setEditingPortfolioId(null)}
+                onUpdated={loadOverview}
               />
+            ) : (
+              <>
+                {activeNav === 'overview' && (
+                  <OverviewPage
+                    data={overview}
+                    loading={overviewLoading}
+                    error={overviewError}
+                    onRetry={loadOverview}
+                    onNavigate={setActiveNav}
+                    onNewPortfolio={() => setActiveNav('portfolios')}
+                    onOpenEditor={(id) => setEditingPortfolioId(id)}
+                  />
+                )}
+                {activeNav === 'portfolios' && (
+                  <PortfoliosPage
+                    data={overview}
+                    onCreated={loadOverview}
+                    onNavigate={setActiveNav}
+                    onOpenEditor={(id) => setEditingPortfolioId(id)}
+                  />
+                )}
+                {activeNav === 'career-profile' && (
+                  <CareerProfilePage onProfileSaved={loadOverview} />
+                )}
+                {activeNav === 'import' && (
+                  <ImportPage
+                    onConfirmed={() => {
+                      void loadOverview();
+                      setActiveNav('career-profile');
+                    }}
+                    onGoManual={() => setActiveNav('career-profile')}
+                  />
+                )}
+                {activeNav === 'templates' && <TemplatesPage />}
+                {activeNav === 'analytics' && <AnalyticsPage />}
+                {activeNav === 'settings' && <SettingsPage user={me.user} />}
+              </>
             )}
-            {activeNav === 'portfolios' && (
-              <PortfoliosPage
-                data={overview}
-                onCreated={loadOverview}
-                onNavigate={setActiveNav}
-              />
-            )}
-            {activeNav === 'career-profile' && (
-              <CareerProfilePage onProfileSaved={loadOverview} />
-            )}
-            {activeNav === 'import' && (
-              <ImportPage
-                onConfirmed={() => {
-                  void loadOverview();
-                  setActiveNav('career-profile');
-                }}
-                onGoManual={() => setActiveNav('career-profile')}
-              />
-            )}
-            {activeNav === 'templates' && <TemplatesPage />}
-            {activeNav === 'analytics' && <AnalyticsPage />}
-            {activeNav === 'settings' && <SettingsPage user={me.user} />}
           </motion.div>
         </AnimatePresence>
       </AppShell>

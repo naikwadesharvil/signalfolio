@@ -9,6 +9,7 @@ interface OverviewPageProps {
   onRetry: () => void;
   onNavigate: (dest: NavDestination) => void;
   onNewPortfolio: () => void;
+  onOpenEditor: (portfolioId: string) => void;
 }
 
 export function OverviewPage({
@@ -18,6 +19,7 @@ export function OverviewPage({
   onRetry,
   onNavigate,
   onNewPortfolio,
+  onOpenEditor,
 }: OverviewPageProps) {
   if (loading) {
     return (
@@ -147,10 +149,10 @@ export function OverviewPage({
                     <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs">
                       <button
                         type="button"
-                        onClick={() => onNavigate('portfolios')}
+                        onClick={() => onOpenEditor(p.id)}
                         className="text-[var(--signal)] hover:underline"
                       >
-                        Open in Portfolios
+                        Open editor →
                       </button>
                       <a
                         href={`http://${p.subdomain}.localhost:5173`}

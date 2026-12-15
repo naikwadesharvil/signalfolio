@@ -3,19 +3,24 @@ import { and, desc, eq } from 'drizzle-orm';
 import {
   CareerProfileDocSchema,
   PortfolioDocSchema,
+  PortfolioSettingsSchema,
   createDefaultPortfolioDoc,
   toJsonResume,
   type CareerProfileDoc,
 } from '@signalfolio/schema';
+import { renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
 import { exportResumePdfBuffer } from '@signalfolio/exporters';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import {
+  auditLog,
   careerProfileRevisions,
   careerProfiles,
+  portfolioSnapshots,
   portfolios,
   sourceDocuments,
 } from '../db/schema.js';
+import type { StorageAdapter } from '../storage/adapter.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
 
 const CreatePortfolioSchema = z.object({
@@ -123,7 +128,10 @@ export function computeProfileGaps(doc: CareerProfileDoc): {
   return { gaps, checklist, completenessPct };
 }
 
-export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
+export function createProtectedRoutes(
+  dbCtx: DatabaseContext,
+  storage?: StorageAdapter,
+): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
 
   router.get('/overview', async (c) => {
@@ -387,20 +395,183 @@ export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
       return c.json({ error: 'validation_error', issues: parsedDoc.error.issues }, 400);
     }
 
+    const existingRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const parsedSettings = body?.settings
+      ? PortfolioSettingsSchema.safeParse(body.settings)
+      : null;
+
+    const nextStatus = existing.currentSnapshotId ? 'has_changes' : 'draft';
+
     const [updated] = await dbCtx.db
       .update(portfolios)
       .set({
         title: parsedDoc.data.title,
         draftDoc: parsedDoc.data,
+        settings: parsedSettings?.success ? parsedSettings.data : existing.settings,
+        status: nextStatus,
         updatedAt: new Date(),
       })
       .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
       .returning();
 
-    if (!updated) {
+    return c.json({ portfolio: updated });
+  });
+
+  router.post('/portfolios/:id/publish', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) {
       return c.json({ error: 'not_found' }, 404);
     }
-    return c.json({ portfolio: updated });
+
+    // Claims gate (enforced here and expanded in B4): reject unsupported unconfirmed claims
+    const unconfirmed = port.draftDoc.claims.filter((cl) => cl.status === 'unsupported');
+    if (unconfirmed.length > 0) {
+      return c.json(
+        {
+          error: 'unsupported_claims',
+          message: 'Confirm or remove unsupported AI claims before publishing.',
+          claims: unconfirmed,
+        },
+        400,
+      );
+    }
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(and(eq(careerProfiles.id, port.careerProfileId), eq(careerProfiles.userId, user.id)))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) {
+      return c.json({ error: 'career_profile_missing' }, 400);
+    }
+
+    const existingSnaps = await dbCtx.db
+      .select({ version: portfolioSnapshots.version })
+      .from(portfolioSnapshots)
+      .where(eq(portfolioSnapshots.portfolioId, port.id))
+      .orderBy(desc(portfolioSnapshots.version))
+      .limit(1);
+    const nextVersion = (existingSnaps[0]?.version ?? 0) + 1;
+
+    const [snapshot] = await dbCtx.db
+      .insert(portfolioSnapshots)
+      .values({
+        portfolioId: port.id,
+        userId: user.id,
+        version: nextVersion,
+        doc: port.draftDoc,
+        renderManifest: {
+          subdomain: port.subdomain,
+          templateKey: port.draftDoc.templateKey,
+          profileSnapshot: cp.doc,
+        },
+      })
+      .returning();
+
+    if (snapshot && storage) {
+      const canonical = `http://${port.subdomain}.localhost:5173`;
+      const html = renderPortfolioHtml({
+        profile: cp.doc,
+        portfolio: port.draftDoc,
+        canonicalUrl: canonical,
+        mode: port.draftDoc.defaultMode,
+        sceneScriptUrl: '/sf-scene/sf-scene.js',
+      });
+      const ogSvg = renderOgSvg(cp.doc, port.draftDoc);
+      await storage.put(`published/${snapshot.id}/index.html`, html, { contentType: 'text/html' });
+      await storage.put(`published/${snapshot.id}/og.svg`, ogSvg, { contentType: 'image/svg+xml' });
+    }
+
+    const [updated] = await dbCtx.db
+      .update(portfolios)
+      .set({
+        status: 'published',
+        currentSnapshotId: snapshot!.id,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(portfolios.id, port.id), eq(portfolios.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'portfolio.publish',
+      target: port.id,
+      meta: { snapshotId: snapshot!.id, version: nextVersion },
+    });
+
+    return c.json({ portfolio: updated, snapshot });
+  });
+
+  router.get('/portfolios/:id/snapshots', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const rows = await dbCtx.db
+      .select()
+      .from(portfolioSnapshots)
+      .where(and(eq(portfolioSnapshots.portfolioId, id), eq(portfolioSnapshots.userId, user.id)))
+      .orderBy(desc(portfolioSnapshots.version));
+    return c.json({ snapshots: rows });
+  });
+
+  router.post('/portfolios/:id/rollback/:snapshotId', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const snapshotId = c.req.param('snapshotId');
+
+    const snapRows = await dbCtx.db
+      .select()
+      .from(portfolioSnapshots)
+      .where(
+        and(
+          eq(portfolioSnapshots.id, snapshotId),
+          eq(portfolioSnapshots.portfolioId, id),
+          eq(portfolioSnapshots.userId, user.id),
+        ),
+      )
+      .limit(1);
+    const snap = snapRows[0];
+    if (!snap) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const [updated] = await dbCtx.db
+      .update(portfolios)
+      .set({
+        title: snap.doc.title,
+        draftDoc: snap.doc,
+        currentSnapshotId: snap.id,
+        status: 'published',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'portfolio.rollback',
+      target: id,
+      meta: { snapshotId: snap.id, version: snap.version },
+    });
+
+    return c.json({ portfolio: updated, snapshot: snap });
   });
 
   router.delete('/portfolios/:id', async (c) => {

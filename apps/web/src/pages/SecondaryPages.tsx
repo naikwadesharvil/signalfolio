@@ -7,10 +7,12 @@ export function PortfoliosPage({
   data,
   onCreated,
   onNavigate,
+  onOpenEditor,
 }: {
   data: OverviewPayload | null;
   onCreated: () => void;
   onNavigate: (dest: NavDestination) => void;
+  onOpenEditor: (portfolioId: string) => void;
 }) {
   const { pushToast } = useToast();
   const [title, setTitle] = useState('');
@@ -134,18 +136,23 @@ export function PortfoliosPage({
                   Palette: {p.draftDoc.palette}
                 </span>
               </div>
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
-                <span className="text-[var(--text-muted)]">
-                  Updated {new Date(p.updatedAt).toLocaleDateString()}
-                </span>
-                {p.status === 'published' ? (
+              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenEditor(p.id)}
+                  className="px-3 py-1 rounded-md font-semibold"
+                  style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+                >
+                  Open editor
+                </button>
+                {p.status === 'published' || p.status === 'has_changes' ? (
                   <a
                     href={`http://${p.subdomain}.localhost:5173`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--signal)] hover:underline"
+                    className="inline-flex items-center gap-1 text-[var(--cool)] hover:underline"
                   >
-                    <span>Open published site</span>
+                    <span>Live site</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (

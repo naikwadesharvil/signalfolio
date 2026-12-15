@@ -96,6 +96,9 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@signalfolio/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@signalfolio/scenes':
         specifier: workspace:*
         version: link:../../packages/scenes

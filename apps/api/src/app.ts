@@ -68,7 +68,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
 
   app.route('/api/auth', createAuthRoutes(dbCtx));
   app.route('/api/import', createImportRoutes(dbCtx, storage));
-  app.route('/api', createProtectedRoutes(dbCtx));
+  app.route('/api', createProtectedRoutes(dbCtx, storage));
   app.route('/', createPublicPortfolioRoutes(dbCtx, storage));
 
   return app;

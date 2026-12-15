@@ -1,0 +1,906 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  CameraMode,
+  CareerProfileDoc,
+  DeliveryMode,
+  DensitySetting,
+  MotionIntensity,
+  PalettePreset,
+  PortfolioDoc,
+  PortfolioSettings,
+  SectionKind,
+  TemplateKey,
+} from '@signalfolio/schema';
+import { renderPortfolioHtml } from '@signalfolio/renderer';
+import { PortfolioStage, type QualitySetting, type SceneData } from '@signalfolio/scenes';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  History,
+  Laptop,
+  Plus,
+  Redo2,
+  Rocket,
+  RotateCcw,
+  Smartphone,
+  Tablet,
+  Undo2,
+} from 'lucide-react';
+import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
+import type { PortfolioRow } from '../types.js';
+
+interface SnapshotRow {
+  id: string;
+  version: number;
+  doc: PortfolioDoc;
+  publishedAt: string;
+}
+
+interface EditorPageProps {
+  portfolioId: string;
+  careerProfile: CareerProfileDoc | null;
+  onBack: () => void;
+  onUpdated: () => void;
+}
+
+const PREVIEW_HOST_SRCDOC = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>body{margin:0;background:#FAFAF7;font-family:sans-serif}</style></head>
+<body>
+<div id="mount">Loading preview...</div>
+<script>
+window.addEventListener('message', function(ev) {
+  if (!ev.data || ev.data.type !== 'SF_PREVIEW_HTML') return;
+  document.open();
+  document.write(ev.data.html);
+  document.close();
+});
+</script>
+</body>
+</html>`;
+
+const ALL_SECTION_KINDS: Array<{ kind: SectionKind; title: string }> = [
+  { kind: 'hero', title: 'Overview' },
+  { kind: 'about', title: 'About' },
+  { kind: 'projects', title: 'Selected Projects' },
+  { kind: 'experience', title: 'Experience' },
+  { kind: 'skills', title: 'Skills & Evidence' },
+  { kind: 'education', title: 'Education' },
+  { kind: 'awards', title: 'Awards' },
+  { kind: 'contact', title: 'Contact' },
+];
+
+export function EditorPage({
+  portfolioId,
+  careerProfile,
+  onBack,
+  onUpdated,
+}: EditorPageProps) {
+  const { pushToast } = useToast();
+  const [portfolio, setPortfolio] = useState<PortfolioRow | null>(null);
+  const [doc, setDoc] = useState<PortfolioDoc | null>(null);
+  const [settings, setSettings] = useState<PortfolioSettings>({
+    qualityOverride: 'auto',
+    enable3D: true,
+  });
+  const [history, setHistory] = useState<PortfolioDoc[]>([]);
+  const [future, setFuture] = useState<PortfolioDoc[]>([]);
+  const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
+  const [showSnapshots, setShowSnapshots] = useState(false);
+
+  const [selectedSectionId, setSelectedSectionId] = useState<string>('sec-hero');
+  const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo'>('style');
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
+  const [previewMode, setPreviewMode] = useState<DeliveryMode>('recruiter');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty'>('saved');
+  const [publishing, setPublishing] = useState(false);
+
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadPortfolio = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [pRes, sRes] = await Promise.all([
+        fetch(`/api/portfolios/${portfolioId}`, { credentials: 'include' }),
+        fetch(`/api/portfolios/${portfolioId}/snapshots`, { credentials: 'include' }),
+      ]);
+      if (!pRes.ok) throw new Error(`Portfolio not found (${pRes.status})`);
+      const pJson = (await pRes.json()) as { portfolio: PortfolioRow };
+      const sJson = sRes.ok
+        ? ((await sRes.json()) as { snapshots: SnapshotRow[] })
+        : { snapshots: [] };
+
+      setPortfolio(pJson.portfolio);
+      setDoc(pJson.portfolio.draftDoc);
+      setSettings(pJson.portfolio.settings);
+      setPreviewMode(pJson.portfolio.draftDoc.defaultMode);
+      setSnapshots(sJson.snapshots);
+      setHistory([]);
+      setFuture([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load portfolio');
+    } finally {
+      setLoading(false);
+    }
+  }, [portfolioId]);
+
+  useEffect(() => {
+    void loadPortfolio();
+  }, [loadPortfolio]);
+
+  const persistDraft = useCallback(
+    async (nextDoc: PortfolioDoc, nextSettings: PortfolioSettings) => {
+      setSaveState('saving');
+      try {
+        const res = await fetch(`/api/portfolios/${portfolioId}`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ draftDoc: nextDoc, settings: nextSettings }),
+        });
+        if (!res.ok) throw new Error('Autosave failed');
+        const json = (await res.json()) as { portfolio: PortfolioRow };
+        setPortfolio(json.portfolio);
+        setSaveState('saved');
+        onUpdated();
+      } catch {
+        setSaveState('dirty');
+      }
+    },
+    [portfolioId, onUpdated],
+  );
+
+  const applyDocChange = useCallback(
+    (updater: (prev: PortfolioDoc) => PortfolioDoc) => {
+      setDoc((prev) => {
+        if (!prev) return prev;
+        const next = updater(prev);
+        setHistory((h) => [...h.slice(-24), prev]);
+        setFuture([]);
+        setSaveState('dirty');
+
+        if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = setTimeout(() => {
+          void persistDraft(next, settings);
+        }, 550);
+
+        return next;
+      });
+    },
+    [persistDraft, settings],
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((h) => {
+      if (h.length === 0 || !doc) return h;
+      const previous = h[h.length - 1]!;
+      setFuture((f) => [doc, ...f]);
+      setDoc(previous);
+      void persistDraft(previous, settings);
+      return h.slice(0, -1);
+    });
+  }, [doc, persistDraft, settings]);
+
+  const handleRedo = useCallback(() => {
+    setFuture((f) => {
+      if (f.length === 0 || !doc) return f;
+      const next = f[0]!;
+      setHistory((h) => [...h, doc]);
+      setDoc(next);
+      void persistDraft(next, settings);
+      return f.slice(1);
+    });
+  }, [doc, persistDraft, settings]);
+
+  // Keyboard Ctrl+Z / Ctrl+Shift+Z
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  // Push live Recruiter preview HTML over postMessage with zero round-trip
+  useEffect(() => {
+    if (!doc || !careerProfile || previewMode !== 'recruiter') return;
+    const html = renderPortfolioHtml({
+      profile: careerProfile,
+      portfolio: doc,
+      canonicalUrl: `http://${portfolio?.subdomain ?? 'preview'}.localhost:5173`,
+      mode: 'recruiter',
+    });
+    iframeRef.current?.contentWindow?.postMessage({ type: 'SF_PREVIEW_HTML', html }, '*');
+  }, [doc, careerProfile, previewMode, portfolio?.subdomain]);
+
+  const sceneData = useMemo<SceneData | null>(() => {
+    if (!doc || !careerProfile) return null;
+    return {
+      templateKey: doc.templateKey,
+      palette: doc.palette,
+      density: doc.density,
+      motionIntensity: doc.motionIntensity,
+      cameraMode: doc.cameraMode,
+      name: careerProfile.basics.name,
+      headline: careerProfile.basics.headline,
+      projects: careerProfile.projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        tagline: p.tagline,
+        outcome: p.outcome,
+        techStack: p.techStack,
+      })),
+      experience: careerProfile.experience.map((e) => ({
+        id: e.id,
+        role: e.role,
+        company: e.company,
+        startDate: e.startDate,
+      })),
+      skills: careerProfile.skills.map((s) => ({
+        id: s.id,
+        name: s.name,
+        level: s.level,
+        evidenceIds: s.evidenceIds,
+      })),
+    };
+  }, [doc, careerProfile]);
+
+  async function handlePublish() {
+    if (!doc) return;
+    setPublishing(true);
+    try {
+      await persistDraft(doc, settings);
+      const res = await fetch(`/api/portfolios/${portfolioId}/publish`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        message?: string;
+        snapshot?: SnapshotRow;
+      };
+      if (!res.ok) {
+        throw new Error(json.message ?? json.error ?? 'Publish failed');
+      }
+      await loadPortfolio();
+      onUpdated();
+      pushToast({
+        title: `Published snapshot v${json.snapshot?.version ?? ''}`,
+        description: `Live at http://${portfolio?.subdomain}.localhost:5173`,
+        tone: 'ok',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Publish blocked',
+        description: err instanceof Error ? err.message : 'Unable to publish',
+        tone: 'danger',
+      });
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleRollback(snapshotId: string) {
+    try {
+      const res = await fetch(`/api/portfolios/${portfolioId}/rollback/${snapshotId}`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Rollback failed');
+      await loadPortfolio();
+      onUpdated();
+      pushToast({ title: 'Rolled back live snapshot', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        title: 'Rollback failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-12 w-full rounded-xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <Skeleton className="lg:col-span-3 h-[560px] rounded-xl" />
+          <Skeleton className="lg:col-span-6 h-[560px] rounded-xl" />
+          <Skeleton className="lg:col-span-3 h-[560px] rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !portfolio || !doc) {
+    return (
+      <ErrorState
+        title="Editor unavailable"
+        message={error ?? 'Could not load portfolio.'}
+        onRetry={loadPortfolio}
+      />
+    );
+  }
+
+  const orderedSections = [...doc.sections].sort((a, b) => a.order - b.order);
+  const selectedSection = orderedSections.find((s) => s.id === selectedSectionId) ?? orderedSections[0];
+  const existingKinds = new Set(orderedSections.map((s) => s.kind));
+  const addableKinds = ALL_SECTION_KINDS.filter((k) => !existingKinds.has(k.kind));
+
+  const moveSection = (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= orderedSections.length) return;
+    applyDocChange((prev) => {
+      const copy = [...orderedSections];
+      const a = copy[idx]!;
+      const b = copy[targetIdx]!;
+      copy[idx] = b;
+      copy[targetIdx] = a;
+      return {
+        ...prev,
+        sections: copy.map((s, order) => ({ ...s, order })),
+      };
+    });
+  };
+
+  const frameWidth =
+    device === 'phone' ? 'max-w-[390px]' : device === 'tablet' ? 'max-w-[768px]' : 'w-full';
+
+  return (
+    <div className="space-y-3">
+      {/* Top Preview Controls Bar */}
+      <div className="hairline-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Portfolios
+          </button>
+          <span className="text-[var(--border-strong)]">|</span>
+          <span className="text-sm font-medium truncate max-w-[180px]">{doc.title}</span>
+          <span
+            className={`font-mono-data text-[10px] px-2 py-0.5 rounded-full border ${
+              portfolio.status === 'published'
+                ? 'border-[var(--ok)]/40 text-[var(--ok)]'
+                : portfolio.status === 'has_changes'
+                  ? 'border-[var(--warn)]/40 text-[var(--warn)]'
+                  : 'border-[var(--border)] text-[var(--text-muted)]'
+            }`}
+          >
+            {portfolio.status.replace('_', ' ').toUpperCase()}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Device switcher */}
+          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
+            {[
+              { id: 'desktop', icon: Laptop, label: 'Desktop' },
+              { id: 'tablet', icon: Tablet, label: 'Tablet' },
+              { id: 'phone', icon: Smartphone, label: 'Phone' },
+            ].map((d) => {
+              const Icon = d.icon;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setDevice(d.id as 'desktop' | 'tablet' | 'phone')}
+                  aria-label={d.label}
+                  className={`p-1.5 rounded-md ${
+                    device === d.id
+                      ? 'bg-[var(--surface-1)] text-[var(--signal)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Immersive <-> Recruiter toggle */}
+          <button
+            type="button"
+            onClick={() =>
+              setPreviewMode((m) => (m === 'recruiter' ? 'immersive' : 'recruiter'))
+            }
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs font-mono-data hover:border-[var(--signal)]"
+          >
+            Preview: {previewMode === 'immersive' ? '3D Immersive' : 'Recruiter 2D'} ⇄
+          </button>
+
+          {/* Quality override */}
+          <select
+            aria-label="Editor 3D quality"
+            value={settings.qualityOverride}
+            onChange={(e) => {
+              const nextSettings = {
+                ...settings,
+                qualityOverride: e.target.value as QualitySetting,
+              };
+              setSettings(nextSettings);
+              void persistDraft(doc, nextSettings);
+            }}
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs font-mono-data"
+          >
+            <option value="auto">3D: Auto</option>
+            <option value="high">3D: High</option>
+            <option value="medium">3D: Medium</option>
+            <option value="low">3D: Low</option>
+          </select>
+        </div>
+      </div>
+
+      {/* 3-Pane Editor Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Left: Structure (280px equivalent = 3 cols) */}
+        <aside className="lg:col-span-3 hairline-card rounded-xl p-3 space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <span className="font-mono-data text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Structure
+            </span>
+            {addableKinds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextKind = addableKinds[0]!;
+                  applyDocChange((prev) => ({
+                    ...prev,
+                    sections: [
+                      ...prev.sections,
+                      {
+                        id: `sec-${nextKind.kind}`,
+                        kind: nextKind.kind,
+                        title: nextKind.title,
+                        visible: true,
+                        order: prev.sections.length,
+                      },
+                    ],
+                  }));
+                }}
+                className="inline-flex items-center gap-1 text-[11px] text-[var(--signal)] hover:underline"
+              >
+                <Plus className="w-3 h-3" /> Add section
+              </button>
+            )}
+          </div>
+
+          <ul className="space-y-1">
+            {orderedSections.map((sec, idx) => {
+              const selected = sec.id === selectedSection?.id;
+              return (
+                <li
+                  key={sec.id}
+                  className={`flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 border text-xs ${
+                    selected
+                      ? 'bg-[var(--surface-2)] border-[var(--border-strong)] text-[var(--text)]'
+                      : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--surface-2)]/50'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSectionId(sec.id)}
+                    className="flex-1 text-left truncate"
+                  >
+                    {sec.title}
+                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Move ${sec.title} up`}
+                      onClick={() => moveSection(idx, -1)}
+                      disabled={idx === 0}
+                      className="p-1 hover:text-[var(--text)] disabled:opacity-30"
+                    >
+                      <ArrowUp className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${sec.title} down`}
+                      onClick={() => moveSection(idx, 1)}
+                      disabled={idx === orderedSections.length - 1}
+                      className="p-1 hover:text-[var(--text)] disabled:opacity-30"
+                    >
+                      <ArrowDown className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Toggle ${sec.title} visibility`}
+                      onClick={() =>
+                        applyDocChange((prev) => ({
+                          ...prev,
+                          sections: prev.sections.map((item) =>
+                            item.id === sec.id ? { ...item, visible: !item.visible } : item,
+                          ),
+                        }))
+                      }
+                      className="p-1 hover:text-[var(--signal)]"
+                    >
+                      {sec.visible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+
+        {/* Centre: Live Preview (6 cols) */}
+        <div className="lg:col-span-6 flex justify-center">
+          <div
+            className={`${frameWidth} transition-all duration-200 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] overflow-hidden`}
+          >
+            {previewMode === 'recruiter' ? (
+              <iframe
+                ref={iframeRef}
+                title="Live Recruiter Preview"
+                srcDoc={PREVIEW_HOST_SRCDOC}
+                onLoad={() => {
+                  if (!doc || !careerProfile) return;
+                  const html = renderPortfolioHtml({
+                    profile: careerProfile,
+                    portfolio: doc,
+                    canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
+                    mode: 'recruiter',
+                  });
+                  iframeRef.current?.contentWindow?.postMessage(
+                    { type: 'SF_PREVIEW_HTML', html },
+                    '*',
+                  );
+                }}
+                className="w-full h-[540px] bg-[#FAFAF7]"
+              />
+            ) : (
+              <div className="p-4 space-y-4 h-[540px] overflow-y-auto bg-[#07080B]">
+                {sceneData && (
+                  <PortfolioStage
+                    data={sceneData}
+                    qualitySetting={settings.qualityOverride}
+                    height={340}
+                  />
+                )}
+                {careerProfile && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                    <div className="text-lg font-semibold">{careerProfile.basics.name}</div>
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {careerProfile.basics.headline}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Inspector (320px equivalent = 3 cols) */}
+        <aside className="lg:col-span-3 hairline-card rounded-xl p-4 space-y-4">
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[11px] font-mono-data">
+            {(['content', 'style', 'scene', 'seo'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setInspectorTab(tab)}
+                className={`py-1 rounded-md capitalize ${
+                  inspectorTab === tab
+                    ? 'bg-[var(--surface-1)] text-[var(--signal)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          {inspectorTab === 'content' && (
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Portfolio title</span>
+                <input
+                  type="text"
+                  value={doc.title}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      title: e.target.value,
+                      seo:
+                        prev.seo.title === prev.title || !prev.seo.title
+                          ? { ...prev.seo, title: e.target.value }
+                          : prev.seo,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5"
+                />
+              </label>
+              {selectedSection && (
+                <label className="block space-y-1">
+                  <span className="text-[var(--text-muted)]">
+                    Section title ({selectedSection.kind})
+                  </span>
+                  <input
+                    type="text"
+                    value={selectedSection.title}
+                    onChange={(e) =>
+                      applyDocChange((prev) => ({
+                        ...prev,
+                        sections: prev.sections.map((s) =>
+                          s.id === selectedSection.id ? { ...s, title: e.target.value } : s,
+                        ),
+                      }))
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          {inspectorTab === 'style' && (
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1.5">
+                <span className="text-[var(--text-muted)] block">Signal Palette</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      ['signal-lime', 'Signal Lime', '#C6F24E'],
+                      ['electric-cool', 'Electric Cool', '#7C9CFF'],
+                      ['amber-forge', 'Amber Forge', '#FFB454'],
+                      ['crimson-pulse', 'Crimson Pulse', '#FF6B6B'],
+                    ] as Array<[PalettePreset, string, string]>
+                  ).map(([key, label, swatch]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => applyDocChange((prev) => ({ ...prev, palette: key }))}
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left ${
+                        doc.palette === key
+                          ? 'border-[var(--signal)] bg-[var(--surface-2)]'
+                          : 'border-[var(--border)]'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: swatch }}
+                      />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Layout density</span>
+                <select
+                  value={doc.density}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      density: e.target.value as DensitySetting,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="compact">Compact</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="spacious">Spacious</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Default visitor mode</span>
+                <select
+                  value={doc.defaultMode}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      defaultMode: e.target.value as DeliveryMode,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="recruiter">Recruiter mode (2D fast)</option>
+                  <option value="immersive">Immersive mode (3D)</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {inspectorTab === 'scene' && (
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Curated 3D Template</span>
+                <select
+                  value={doc.templateKey}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      templateKey: e.target.value as TemplateKey,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="constellation">Constellation (Skills & Projects)</option>
+                  <option value="path">Path (Timeline Route)</option>
+                  <option value="gallery">Gallery (Framed Rooms)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Motion intensity</span>
+                <select
+                  value={doc.motionIntensity}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      motionIntensity: e.target.value as MotionIntensity,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="subtle">Subtle</option>
+                  <option value="standard">Standard</option>
+                  <option value="cinematic">Cinematic</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Camera behaviour</span>
+                <select
+                  value={doc.cameraMode}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      cameraMode: e.target.value as CameraMode,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="guided">Guided auto-orbit</option>
+                  <option value="orbit">Free user orbit</option>
+                  <option value="fixed">Fixed architectural angle</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {inspectorTab === 'seo' && (
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">SEO Title</span>
+                <input
+                  type="text"
+                  value={doc.seo.title}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      seo: { ...prev.seo, title: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">Meta Description</span>
+                <textarea
+                  rows={3}
+                  value={doc.seo.description}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      seo: { ...prev.seo, description: e.target.value },
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5"
+                />
+              </label>
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2.5 font-mono-data text-[11px] text-[var(--text-muted)]">
+                Live URL: http://{portfolio.subdomain}.localhost:5173
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Bottom Action Bar */}
+      <div className="hairline-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            aria-label="Undo"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs disabled:opacity-40 hover:border-[var(--border-strong)]"
+          >
+            <Undo2 className="w-3.5 h-3.5" /> Undo
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={future.length === 0}
+            aria-label="Redo"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-xs disabled:opacity-40 hover:border-[var(--border-strong)]"
+          >
+            <Redo2 className="w-3.5 h-3.5" /> Redo
+          </button>
+          <span className="font-mono-data text-[11px] text-[var(--text-muted)] ml-2">
+            {saveState === 'saving'
+              ? 'Saving draft...'
+              : saveState === 'dirty'
+                ? 'Unsaved changes...'
+                : 'Draft saved'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSnapshots((s) => !s)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-xs"
+          >
+            <History className="w-3.5 h-3.5" />
+            Snapshots ({snapshots.length})
+          </button>
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={publishing}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold"
+            style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            {publishing ? 'Publishing...' : 'Publish snapshot'}
+          </button>
+        </div>
+      </div>
+
+      {showSnapshots && (
+        <div className="hairline-card rounded-xl p-4 space-y-2">
+          <div className="text-xs font-medium text-[var(--text-muted)]">
+            Immutable Published Snapshots
+          </div>
+          {snapshots.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">No snapshots published yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {snapshots.map((snap) => (
+                <div
+                  key={snap.id}
+                  className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs"
+                >
+                  <span className="font-mono-data text-[var(--signal)]">v{snap.version}</span>
+                  <span className="text-[var(--text-muted)]">{snap.doc.title}</span>
+                  {portfolio.currentSnapshotId === snap.id ? (
+                    <span className="font-mono-data text-[10px] text-[var(--ok)]">LIVE</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleRollback(snap.id)}
+                      className="inline-flex items-center gap-1 text-[var(--cool)] hover:underline"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Rollback
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Hono, type Context } from 'hono';
 import { eq } from 'drizzle-orm';
 import type { CareerProfileDoc, DeliveryMode, PortfolioDoc } from '@signalfolio/schema';
@@ -10,6 +13,9 @@ import {
 import type { DatabaseContext } from '../db/client.js';
 import { careerProfiles, portfolioSnapshots, portfolios } from '../db/schema.js';
 import type { StorageAdapter } from '../storage/adapter.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const sceneBundlePath = path.resolve(__dirname, '../../../../packages/scenes/dist-bundle/sf-scene.js');
 
 export function extractSubdomainFromHost(hostHeader: string | undefined): string | null {
   if (!hostHeader) return null;
@@ -113,11 +119,24 @@ export function createPublicPortfolioRoutes(
       canonicalUrl,
       mode,
       ogImageUrl: `${canonicalUrl.replace(/\/+$/, '')}/og.svg`,
+      sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
     });
 
     applySecurityHeaders(c);
     return c.html(html);
   }
+
+  // Lazy 3D hydration bundle
+  router.get('/sf-scene/sf-scene.js', async (c) => {
+    try {
+      const code = await fs.readFile(sceneBundlePath, 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// Run pnpm build to generate sf-scene.js', 404);
+    }
+  });
 
   // Explicit path routes (/p/:subdomain)
   router.get('/p/:subdomain', async (c) => {

@@ -9,6 +9,7 @@ import {
   type CareerProfileDoc,
 } from '@signalfolio/schema';
 import { renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
+import { extractClaimsFromProfile } from '@signalfolio/ai';
 import { exportResumePdfBuffer } from '@signalfolio/exporters';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
@@ -572,6 +573,37 @@ export function createProtectedRoutes(
     });
 
     return c.json({ portfolio: updated, snapshot: snap });
+  });
+
+  router.post('/portfolios/:id/claims/sync', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.json({ error: 'not_found' }, 404);
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.id, port.careerProfileId))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 400);
+
+    const nextClaims = extractClaimsFromProfile(cp.doc, port.draftDoc.claims);
+    const nextDoc = { ...port.draftDoc, claims: nextClaims };
+
+    const [updated] = await dbCtx.db
+      .update(portfolios)
+      .set({ draftDoc: nextDoc, updatedAt: new Date() })
+      .where(and(eq(portfolios.id, port.id), eq(portfolios.userId, user.id)))
+      .returning();
+
+    return c.json({ portfolio: updated, claims: nextClaims });
   });
 
   router.delete('/portfolios/:id', async (c) => {

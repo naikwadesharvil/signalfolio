@@ -2,3 +2,4 @@ export * from './provider.js';
 export * from './resume-parser.js';
 export * from './assist.js';
 export * from './tailor.js';
+export * from './claims.js';

@@ -36,6 +36,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
+import { ClaimsLedgerPanel } from '../components/ClaimsLedgerPanel.js';
 import type { PortfolioRow } from '../types.js';
 
 interface SnapshotRow {
@@ -1102,98 +1103,49 @@ export function EditorPage({
           )}
 
           {inspectorTab === 'claims' && (
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--text-muted)]">Claims Ledger</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyDocChange((prev) => ({
-                      ...prev,
-                      claims: [
-                        ...prev.claims,
-                        {
-                          id: `cl-${Date.now()}`,
-                          section: 'projects',
-                          fieldPath: 'projects[0].outcome',
-                          text: 'Unverified metric claim awaiting confirmation',
-                          status: 'unsupported',
-                        },
-                      ],
-                    }))
-                  }
-                  className="text-[11px] text-[var(--cool)] hover:underline"
-                >
-                  + Flag test claim
-                </button>
-              </div>
-              {doc.claims.length === 0 ? (
-                <p className="text-[var(--text-muted)]">
-                  All published copy is grounded in your Career Profile sources.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {doc.claims.map((cl) => (
-                    <li
-                      key={cl.id}
-                      title={cl.sourceSpan ? `Source: ${cl.sourceSpan}` : 'No source attached'}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={`font-mono-data text-[10px] uppercase ${
-                            cl.status === 'unsupported'
-                              ? 'text-[var(--warn)]'
-                              : 'text-[var(--ok)]'
-                          }`}
-                        >
-                          {cl.status}
-                        </span>
-                        <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
-                          {cl.section}
-                        </span>
-                      </div>
-                      <p className="text-[var(--text)]">{cl.text}</p>
-                      {cl.sourceSpan && (
-                        <div className="text-[10px] font-mono-data text-[var(--text-muted)]">
-                          Source: &ldquo;{cl.sourceSpan}&rdquo;
-                        </div>
-                      )}
-                      {cl.status === 'unsupported' && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              applyDocChange((prev) => ({
-                                ...prev,
-                                claims: prev.claims.map((item) =>
-                                  item.id === cl.id ? { ...item, status: 'confirmed' } : item,
-                                ),
-                              }))
-                            }
-                            className="px-2 py-0.5 rounded bg-[var(--signal)] text-[var(--signal-ink)] font-semibold text-[10px]"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              applyDocChange((prev) => ({
-                                ...prev,
-                                claims: prev.claims.filter((item) => item.id !== cl.id),
-                              }))
-                            }
-                            className="px-2 py-0.5 rounded border border-[var(--border)] text-[10px]"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <ClaimsLedgerPanel
+              claims={doc.claims}
+              onSyncFromProfile={async () => {
+                const res = await fetch(`/api/portfolios/${portfolioId}/claims/sync`, {
+                  method: 'POST',
+                  credentials: 'include',
+                });
+                if (res.ok) {
+                  const json = (await res.json()) as { claims: PortfolioDoc['claims'] };
+                  applyDocChange((prev) => ({ ...prev, claims: json.claims }));
+                  pushToast({ title: 'Claims synced from Career Profile', tone: 'ok' });
+                }
+              }}
+              onConfirmClaim={(id) =>
+                applyDocChange((prev) => ({
+                  ...prev,
+                  claims: prev.claims.map((item) =>
+                    item.id === id ? { ...item, status: 'confirmed' } : item,
+                  ),
+                }))
+              }
+              onRemoveClaim={(id) =>
+                applyDocChange((prev) => ({
+                  ...prev,
+                  claims: prev.claims.filter((item) => item.id !== id),
+                }))
+              }
+              onAddFlaggedTestClaim={() =>
+                applyDocChange((prev) => ({
+                  ...prev,
+                  claims: [
+                    ...prev.claims,
+                    {
+                      id: `cl-${Date.now()}`,
+                      section: 'projects',
+                      fieldPath: 'projects[0].outcome',
+                      text: 'Unverified metric claim awaiting confirmation',
+                      status: 'unsupported',
+                    },
+                  ],
+                }))
+              }
+            />
           )}
         </aside>
       </div>

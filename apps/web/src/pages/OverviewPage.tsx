@@ -1,0 +1,243 @@
+import { ArrowRight, CheckCircle2, CircleAlert, ExternalLink, FileUp, Sparkles } from 'lucide-react';
+import { EmptyState, ErrorState, Skeleton } from '@signalfolio/ui';
+import type { NavDestination, OverviewPayload } from '../types.js';
+
+interface OverviewPageProps {
+  data: OverviewPayload | null;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onNavigate: (dest: NavDestination) => void;
+  onNewPortfolio: () => void;
+}
+
+export function OverviewPage({
+  data,
+  loading,
+  error,
+  onRetry,
+  onNavigate,
+  onNewPortfolio,
+}: OverviewPageProps) {
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-4">
+            <Skeleton className="h-44 w-full rounded-2xl" />
+            <Skeleton className="h-36 w-full rounded-2xl" />
+          </div>
+          <Skeleton className="h-72 w-full rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <ErrorState
+        title="Could not load workspace overview"
+        message={error ?? 'No workspace data returned.'}
+        onRetry={onRetry}
+      />
+    );
+  }
+
+  const profile = data.careerProfile?.doc;
+  const isProfileEmpty =
+    !profile || (profile.experience.length === 0 && profile.projects.length === 0);
+
+  const primaryCta = isProfileEmpty
+    ? {
+        label: 'Build Career Profile',
+        onClick: () => onNavigate('career-profile'),
+      }
+    : data.portfolios.some((p) => p.status !== 'published')
+      ? {
+          label: 'Review & publish portfolio',
+          onClick: () => onNavigate('portfolios'),
+        }
+      : {
+          label: 'Create another portfolio',
+          onClick: onNewPortfolio,
+        };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Row: Greeting + dynamic primary CTA */}
+      <section className="hairline-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p className="font-mono-data text-xs uppercase tracking-wider text-[var(--signal)]">
+            Workspace Overview
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            {profile?.basics.name ?? 'Your career'},{' '}
+            <span className="font-editorial font-normal text-[var(--signal)]">in sync.</span>
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            One structured Career Profile feeds every 3D scene, Recruiter document, and export.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={primaryCta.onClick}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold shrink-0 transition-transform active:scale-[0.98]"
+          style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+        >
+          <span>{primaryCta.label}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </section>
+
+      {isProfileEmpty ? (
+        <EmptyState
+          icon={<FileUp className="w-5 h-5" />}
+          title="Drop your resume or start from your Career Profile"
+          description="Nothing is live yet. Add your projects, experience, and skills once — then preview your 3D portfolio and Recruiter mode."
+          action={
+            <button
+              type="button"
+              onClick={() => onNavigate('career-profile')}
+              className="px-4 py-2 rounded-lg text-sm font-semibold"
+              style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+            >
+              Open Career Profile studio
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left 2/3: Portfolios + Completeness gaps */}
+          <div className="lg:col-span-2 space-y-6">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-medium text-[var(--text)]">Portfolios</h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('portfolios')}
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--signal)]"
+                >
+                  Manage all →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {data.portfolios.map((p) => (
+                  <div
+                    key={p.id}
+                    className="hairline-card rounded-xl p-4 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-sm truncate">{p.title}</span>
+                        <span
+                          className={`font-mono-data text-[10px] px-2 py-0.5 rounded-full border ${
+                            p.status === 'published'
+                              ? 'border-[var(--ok)]/40 text-[var(--ok)]'
+                              : 'border-[var(--border)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {p.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="font-mono-data text-xs text-[var(--text-muted)] truncate">
+                        {p.subdomain}.localhost · {p.draftDoc.templateKey}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('portfolios')}
+                        className="text-[var(--signal)] hover:underline"
+                      >
+                        Open in Portfolios
+                      </button>
+                      <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                        <span>{p.draftDoc.defaultMode}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Profile Completeness Gaps */}
+            <section className="hairline-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-medium">Profile completeness</h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Concrete gaps computed deterministically from your Career Profile.
+                  </p>
+                </div>
+                <span className="font-mono-data text-sm text-[var(--signal)]">
+                  {data.analysis.completenessPct}%
+                </span>
+              </div>
+
+              {data.analysis.gaps.length === 0 ? (
+                <div className="flex items-center gap-2 text-xs text-[var(--ok)] bg-[var(--surface-2)] rounded-lg p-3 border border-[var(--ok)]/20">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Every core section has concrete evidence and links.</span>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {data.analysis.gaps.map((gap) => (
+                    <li
+                      key={gap.id}
+                      className="flex items-center justify-between gap-3 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2.5 text-xs"
+                    >
+                      <span className="flex items-center gap-2 text-[var(--text)]">
+                        <CircleAlert
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            gap.severity === 'warn' ? 'text-[var(--warn)]' : 'text-[var(--cool)]'
+                          }`}
+                        />
+                        <span>{gap.message}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('career-profile')}
+                        className="font-mono-data text-[11px] text-[var(--signal)] shrink-0 hover:underline"
+                      >
+                        Fix →
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {/* Right 1/3: Ready for recruiters checklist */}
+          <aside className="hairline-card rounded-2xl p-5 space-y-4 h-fit">
+            <div>
+              <h2 className="text-sm font-medium">Ready for recruiters</h2>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Deterministic quality gates before sharing.
+              </p>
+            </div>
+            <ul className="space-y-3">
+              {data.analysis.checklist.map((item) => (
+                <li key={item.id} className="flex items-start gap-2.5 text-xs">
+                  <CheckCircle2
+                    className={`w-4 h-4 shrink-0 mt-0.5 ${
+                      item.passed ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
+                  <div>
+                    <div className={item.passed ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'}>
+                      {item.label}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{item.hint}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

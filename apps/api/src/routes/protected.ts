@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   CareerProfileDocSchema,
   PortfolioDocSchema,
   createDefaultPortfolioDoc,
+  toJsonResume,
+  type CareerProfileDoc,
 } from '@signalfolio/schema';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
@@ -25,8 +27,130 @@ const CreatePortfolioSchema = z.object({
   templateKey: z.enum(['constellation', 'path', 'gallery']).default('constellation'),
 });
 
+export function computeProfileGaps(doc: CareerProfileDoc): {
+  gaps: Array<{ id: string; section: string; message: string; severity: 'warn' | 'info' }>;
+  checklist: Array<{ id: string; label: string; passed: boolean; hint: string }>;
+  completenessPct: number;
+} {
+  const gaps: Array<{ id: string; section: string; message: string; severity: 'warn' | 'info' }> =
+    [];
+
+  if (!doc.basics.headline.trim()) {
+    gaps.push({
+      id: 'gap-headline',
+      section: 'basics',
+      message: 'Add a clear headline so recruiters know your role in 3 seconds.',
+      severity: 'warn',
+    });
+  }
+  if (!doc.basics.summary.trim()) {
+    gaps.push({
+      id: 'gap-summary',
+      section: 'basics',
+      message: 'Add a 2–3 sentence summary grounded in your real work.',
+      severity: 'warn',
+    });
+  }
+  if (!doc.basics.email && doc.basics.links.length === 0) {
+    gaps.push({
+      id: 'gap-contact',
+      section: 'basics',
+      message: 'No contact email or external link is set.',
+      severity: 'warn',
+    });
+  }
+
+  const projectsNoOutcome = doc.projects.filter((p) => !p.outcome?.trim());
+  if (projectsNoOutcome.length > 0) {
+    gaps.push({
+      id: 'gap-project-outcome',
+      section: 'projects',
+      message: `${projectsNoOutcome.length} project${projectsNoOutcome.length > 1 ? 's have' : ' has'} no measurable outcome.`,
+      severity: 'info',
+    });
+  }
+
+  const projectsNoLink = doc.projects.filter((p) => !p.url && !p.repoUrl);
+  if (projectsNoLink.length > 0) {
+    gaps.push({
+      id: 'gap-project-link',
+      section: 'projects',
+      message: `No live or repo link on ${projectsNoLink[0]?.name ?? 'a project'}.`,
+      severity: 'info',
+    });
+  }
+
+  if (doc.skills.length < 3) {
+    gaps.push({
+      id: 'gap-skills',
+      section: 'skills',
+      message: 'Add at least 3 skills linked to projects or roles.',
+      severity: 'info',
+    });
+  }
+
+  const checklist = [
+    {
+      id: 'chk-contact',
+      label: 'Contact method present',
+      passed: Boolean(doc.basics.email || doc.basics.links.length > 0),
+      hint: 'Email or verified external link in Basics',
+    },
+    {
+      id: 'chk-experience-or-projects',
+      label: 'Evidence of work (projects or roles)',
+      passed: doc.projects.length > 0 || doc.experience.length > 0,
+      hint: 'At least 1 project or experience entry',
+    },
+    {
+      id: 'chk-outcomes',
+      label: 'Project outcomes recorded',
+      passed: doc.projects.length > 0 && projectsNoOutcome.length === 0,
+      hint: 'Each project specifies an observable outcome',
+    },
+    {
+      id: 'chk-alt-text',
+      label: 'All project media has alt text',
+      passed: doc.projects.every((p) => p.media.every((m) => m.alt.trim().length > 0)),
+      hint: 'Screen-reader accessibility requirement',
+    },
+  ];
+
+  const passedCount = checklist.filter((c) => c.passed).length;
+  const completenessPct = Math.round((passedCount / checklist.length) * 100);
+
+  return { gaps, checklist, completenessPct };
+}
+
 export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
   const router = new Hono<AppEnv>();
+
+  router.get('/overview', async (c) => {
+    const user = requireAuth(c);
+    const [cpRows, userPortfolios] = await Promise.all([
+      dbCtx.db
+        .select()
+        .from(careerProfiles)
+        .where(eq(careerProfiles.userId, user.id))
+        .limit(1),
+      dbCtx.db
+        .select()
+        .from(portfolios)
+        .where(eq(portfolios.userId, user.id))
+        .orderBy(desc(portfolios.updatedAt)),
+    ]);
+
+    const cp = cpRows[0];
+    const analysis = cp
+      ? computeProfileGaps(cp.doc)
+      : { gaps: [], checklist: [], completenessPct: 0 };
+
+    return c.json({
+      careerProfile: cp ?? null,
+      portfolios: userPortfolios,
+      analysis,
+    });
+  });
 
   router.get('/career-profile', async (c) => {
     const user = requireAuth(c);
@@ -53,7 +177,9 @@ export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
           eq(careerProfileRevisions.careerProfileId, row.id),
           eq(careerProfileRevisions.userId, user.id),
         ),
-      );
+      )
+      .orderBy(desc(careerProfileRevisions.createdAt))
+      .limit(20);
 
     return c.json({ careerProfile: row, revisions });
   });
@@ -94,7 +220,75 @@ export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
       source: typeof body?.source === 'string' ? body.source : 'edit',
     });
 
+    const revisions = await dbCtx.db
+      .select({
+        id: careerProfileRevisions.id,
+        source: careerProfileRevisions.source,
+        createdAt: careerProfileRevisions.createdAt,
+      })
+      .from(careerProfileRevisions)
+      .where(
+        and(
+          eq(careerProfileRevisions.careerProfileId, row.id),
+          eq(careerProfileRevisions.userId, user.id),
+        ),
+      )
+      .orderBy(desc(careerProfileRevisions.createdAt))
+      .limit(20);
+
+    return c.json({ careerProfile: updated, revisions });
+  });
+
+  router.post('/career-profile/revisions/:id/restore', async (c) => {
+    const user = requireAuth(c);
+    const revId = c.req.param('id');
+
+    const revRows = await dbCtx.db
+      .select()
+      .from(careerProfileRevisions)
+      .where(and(eq(careerProfileRevisions.id, revId), eq(careerProfileRevisions.userId, user.id)))
+      .limit(1);
+
+    const rev = revRows[0];
+    if (!rev) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({
+        doc: rev.doc,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(careerProfiles.id, rev.careerProfileId), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: rev.careerProfileId,
+      userId: user.id,
+      doc: rev.doc,
+      source: 'restore',
+    });
+
     return c.json({ careerProfile: updated });
+  });
+
+  router.get('/career-profile/export/json', async (c) => {
+    const user = requireAuth(c);
+    const rows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) {
+      return c.json({ error: 'not_found' }, 404);
+    }
+
+    const jsonResume = toJsonResume(row.doc);
+    c.header('Content-Disposition', 'attachment; filename="career-profile.json"');
+    return c.json(jsonResume);
   });
 
   router.get('/portfolios', async (c) => {
@@ -102,7 +296,8 @@ export function createProtectedRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const rows = await dbCtx.db
       .select()
       .from(portfolios)
-      .where(eq(portfolios.userId, user.id));
+      .where(eq(portfolios.userId, user.id))
+      .orderBy(desc(portfolios.updatedAt));
     return c.json({ portfolios: rows });
   });
 

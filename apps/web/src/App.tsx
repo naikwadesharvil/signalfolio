@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
-import { DESIGN_TOKENS } from '@signalfolio/ui';
-
-interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-  handle: string;
-  plan: string;
-  intakeRole: string;
-  isDemo: boolean;
-}
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CommandPalette,
+  DESIGN_TOKENS,
+  ToastProvider,
+  useToast,
+  type CommandItem,
+} from '@signalfolio/ui';
+import { AppShell } from './components/AppShell.js';
+import { OverviewPage } from './pages/OverviewPage.js';
+import { CareerProfilePage } from './pages/CareerProfilePage.js';
+import {
+  AnalyticsPage,
+  PortfoliosPage,
+  SettingsPage,
+  TemplatesPage,
+} from './pages/SecondaryPages.js';
+import type { AuthUser, NavDestination, OverviewPayload } from './types.js';
 
 interface MePayload {
   user: AuthUser | null;
@@ -18,14 +25,23 @@ interface MePayload {
   };
 }
 
-export function App() {
+function WorkspaceApp() {
+  const { pushToast } = useToast();
   const [me, setMe] = useState<MePayload | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [activeNav, setActiveNav] = useState<NavDestination>('overview');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const [overview, setOverview] = useState<OverviewPayload | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+
+  // Auth form state
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const loadMe = useCallback(async () => {
@@ -36,13 +52,34 @@ export function App() {
     } catch {
       setStatusMsg('Could not reach API server.');
     } finally {
-      setLoading(false);
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const loadOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    setOverviewError(null);
+    try {
+      const res = await fetch('/api/overview', { credentials: 'include' });
+      if (!res.ok) throw new Error(`Failed to load overview (${res.status})`);
+      const data = (await res.json()) as OverviewPayload;
+      setOverview(data);
+    } catch (err) {
+      setOverviewError(err instanceof Error ? err.message : 'Unable to load overview');
+    } finally {
+      setOverviewLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadMe();
   }, [loadMe]);
+
+  useEffect(() => {
+    if (me?.user) {
+      void loadOverview();
+    }
+  }, [me?.user, loadOverview]);
 
   async function handleDemoLogin() {
     setSubmitting(true);
@@ -51,6 +88,7 @@ export function App() {
       const res = await fetch('/api/auth/demo', { method: 'POST', credentials: 'include' });
       if (!res.ok) throw new Error('Demo login failed');
       await loadMe();
+      pushToast({ title: 'Signed in as Demo account', tone: 'ok' });
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Demo login failed');
     } finally {
@@ -58,7 +96,7 @@ export function App() {
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setStatusMsg(null);
@@ -79,6 +117,10 @@ export function App() {
         throw new Error(json.message ?? json.error ?? 'Authentication failed');
       }
       await loadMe();
+      pushToast({
+        title: mode === 'login' ? 'Signed in' : 'Account created',
+        tone: 'ok',
+      });
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
@@ -88,68 +130,106 @@ export function App() {
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    setOverview(null);
     await loadMe();
+    pushToast({ title: 'Signed out', tone: 'info' });
   }
 
-  return (
-    <div
-      className="min-h-screen flex items-center justify-center p-6"
-      style={{ backgroundColor: DESIGN_TOKENS.bg, color: DESIGN_TOKENS.text }}
-    >
-      <main className="w-full max-w-md hairline-card rounded-2xl p-8 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: DESIGN_TOKENS.signal }}
-            />
-            <span className="font-mono-data text-xs uppercase tracking-widest text-[var(--text-muted)]">
-              SignalFolio
+  const commandItems = useMemo<CommandItem[]>(
+    () => [
+      {
+        id: 'nav-overview',
+        group: 'Go',
+        label: 'Overview dashboard',
+        shortcut: 'G O',
+        onSelect: () => setActiveNav('overview'),
+      },
+      {
+        id: 'nav-portfolios',
+        group: 'Go',
+        label: 'Portfolios',
+        shortcut: 'G P',
+        onSelect: () => setActiveNav('portfolios'),
+      },
+      {
+        id: 'nav-career',
+        group: 'Go',
+        label: 'Career Profile · Resume Studio',
+        shortcut: 'G C',
+        keywords: ['resume', 'experience', 'projects', 'skills'],
+        onSelect: () => setActiveNav('career-profile'),
+      },
+      {
+        id: 'nav-templates',
+        group: 'Go',
+        label: '3D Templates gallery',
+        shortcut: 'G T',
+        onSelect: () => setActiveNav('templates'),
+      },
+      {
+        id: 'nav-analytics',
+        group: 'Go',
+        label: 'Analytics',
+        shortcut: 'G A',
+        onSelect: () => setActiveNav('analytics'),
+      },
+      {
+        id: 'nav-settings',
+        group: 'Go',
+        label: 'Account & export settings',
+        shortcut: 'G S',
+        onSelect: () => setActiveNav('settings'),
+      },
+      {
+        id: 'act-export-json',
+        group: 'Export',
+        label: 'Download JSON Resume',
+        onSelect: () => {
+          window.location.href = '/api/career-profile/export/json';
+        },
+      },
+    ],
+    [],
+  );
+
+  if (authLoading) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ backgroundColor: DESIGN_TOKENS.bg, color: DESIGN_TOKENS.text }}
+      >
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--border)] border-t-[var(--signal)] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!me?.user) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center p-6"
+        style={{ backgroundColor: DESIGN_TOKENS.bg, color: DESIGN_TOKENS.text }}
+      >
+        <main className="w-full max-w-md hairline-card rounded-2xl p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: DESIGN_TOKENS.signal }}
+              />
+              <span className="font-mono-data text-xs uppercase tracking-widest text-[var(--text-muted)]">
+                SignalFolio
+              </span>
+            </div>
+            <span className="font-mono-data text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
+              Obsidian & Signal
             </span>
           </div>
-          <span className="font-mono-data text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
-            Phase A1
-          </span>
-        </div>
 
-        {loading ? (
-          <div className="space-y-3 animate-pulse">
-            <div className="h-7 w-2/3 rounded bg-[var(--surface-2)]" />
-            <div className="h-10 w-full rounded bg-[var(--surface-2)]" />
-            <div className="h-10 w-full rounded bg-[var(--surface-2)]" />
-          </div>
-        ) : me?.user ? (
-          <div className="space-y-5">
-            <div>
-              <p className="text-xs font-mono-data text-[var(--signal)] uppercase tracking-wider">
-                Authenticated Session
-              </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{me.user.name}</h1>
-              <p className="text-sm text-[var(--text-muted)]">{me.user.email}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-xs font-mono-data">
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                <div className="text-[var(--text-muted)]">Handle</div>
-                <div className="mt-1 text-[var(--text)]">@{me.user.handle}</div>
-              </div>
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                <div className="text-[var(--text-muted)]">Plan</div>
-                <div className="mt-1 text-[var(--text)] uppercase">{me.user.plan}</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full py-2.5 rounded-lg border border-[var(--border-strong)] text-sm font-medium hover:bg-[var(--surface-2)] transition-colors"
-            >
-              Sign out
-            </button>
-          </div>
-        ) : (
           <div className="space-y-5">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">
-                Your career, <span className="font-editorial font-normal text-[var(--signal)]">rendered.</span>
+                Your career,{' '}
+                <span className="font-editorial font-normal text-[var(--signal)]">rendered.</span>
               </h1>
               <p className="mt-1 text-sm text-[var(--text-muted)]">
                 Sign in with email or launch the pre-seeded demo workspace.
@@ -175,7 +255,7 @@ export function App() {
               <span className="h-px flex-1 bg-[var(--border)]" />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
               {mode === 'register' && (
                 <div>
                   <label className="block text-xs text-[var(--text-muted)] mb-1">Full name</label>
@@ -234,13 +314,72 @@ export function App() {
               >
                 {mode === 'login' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
               </button>
-              <span title="GitHub OAuth activates when GITHUB_CLIENT_ID is set">
-                GitHub: {me?.capabilities.githubOAuthConfigured ? 'Ready' : 'Mock mode'}
-              </span>
+              <span>GitHub: {me?.capabilities.githubOAuthConfigured ? 'Ready' : 'Mock mode'}</span>
             </div>
           </div>
-        )}
-      </main>
-    </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <AppShell
+        user={me.user}
+        activeNav={activeNav}
+        onNavigate={setActiveNav}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
+        onNewPortfolio={() => setActiveNav('portfolios')}
+        onLogout={handleLogout}
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeNav}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {activeNav === 'overview' && (
+              <OverviewPage
+                data={overview}
+                loading={overviewLoading}
+                error={overviewError}
+                onRetry={loadOverview}
+                onNavigate={setActiveNav}
+                onNewPortfolio={() => setActiveNav('portfolios')}
+              />
+            )}
+            {activeNav === 'portfolios' && (
+              <PortfoliosPage
+                data={overview}
+                onCreated={loadOverview}
+                onNavigate={setActiveNav}
+              />
+            )}
+            {activeNav === 'career-profile' && (
+              <CareerProfilePage onProfileSaved={loadOverview} />
+            )}
+            {activeNav === 'templates' && <TemplatesPage />}
+            {activeNav === 'analytics' && <AnalyticsPage />}
+            {activeNav === 'settings' && <SettingsPage user={me.user} />}
+          </motion.div>
+        </AnimatePresence>
+      </AppShell>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        items={commandItems}
+      />
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <WorkspaceApp />
+    </ToastProvider>
   );
 }

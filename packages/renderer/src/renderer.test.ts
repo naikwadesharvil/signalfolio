@@ -61,4 +61,38 @@ describe('@signalfolio/renderer', () => {
     expect(renderSitemapXml('http://demo.localhost:5173')).toContain('<urlset');
     expect(renderRobotsTxt('http://demo.localhost:5173')).toContain('Sitemap:');
   });
+
+  it('meets Recruiter HTML <= 25 KB gzipped and minimal inline JS across all 3 templates', () => {
+    const profile = createEmptyCareerProfile('Jordan Vance', 'jordan@example.invalid');
+    profile.basics.headline = 'Full-Stack Systems Engineer';
+    profile.basics.summary = 'Builds distributed telemetry collectors and crisp UI.';
+    profile.projects.push({
+      id: 'p1',
+      name: 'TraceLite',
+      tagline: 'Zero-dep tracer',
+      description: 'HTML flamegraph exporter.',
+      outcome: '850 stars',
+      techStack: ['TypeScript', 'Postgres'],
+      highlights: [{ id: 'h1', text: 'Reduced p95 latency by 42%.', provenance: [] }],
+      media: [],
+      featured: true,
+      provenance: [],
+    });
+
+    for (const tpl of ['constellation', 'path', 'gallery'] as const) {
+      const portfolio = createDefaultPortfolioDoc(`Jordan — ${tpl}`, tpl);
+      const html = renderPortfolioHtml({
+        profile,
+        portfolio,
+        canonicalUrl: `http://${tpl}.localhost:5173`,
+        mode: 'recruiter',
+      });
+      const gzBytes = zlib.gzipSync(html).byteLength;
+      expect(gzBytes).toBeLessThanOrEqual(25 * 1024);
+
+      const inlineScripts = [...html.matchAll(/<script(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)];
+      const jsBytes = inlineScripts.reduce((sum, m) => sum + Buffer.byteLength(m[1] ?? '', 'utf8'), 0);
+      expect(jsBytes).toBeLessThan(2 * 1024);
+    }
+  });
 });

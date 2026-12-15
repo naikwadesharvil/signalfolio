@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "db:seed": "pnpm --filter @signalfolio/api db:seed"
+    "db:seed": "pnpm --filter @signalfolio/api db:seed",
+    "check:budgets": "node scripts/check-budgets.mjs",
+    "verify:e2e": "node scripts/e2e-and-audit.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -31,6 +33,7 @@
     "eslint": "^9.22.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^16.0.0",
+    "lighthouse": "^13.8.0",
     "playwright": "^1.66.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",

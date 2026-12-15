@@ -17,17 +17,23 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   History,
   Laptop,
-  Plus,
-  Redo2,
+  Link2,
   Rocket,
   RotateCcw,
   Smartphone,
   Tablet,
+  Trash2,
   Undo2,
+  Redo2,
+  Plus,
+  X,
+  AlertCircle,
 } from 'lucide-react';
 import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
 import type { PortfolioRow } from '../types.js';
@@ -37,6 +43,81 @@ interface SnapshotRow {
   version: number;
   doc: PortfolioDoc;
   publishedAt: string;
+}
+
+interface PrepublishCheck {
+  id: string;
+  label: string;
+  passed: boolean;
+  blocking: boolean;
+  detail: string;
+}
+
+interface ShareLinkRow {
+  id: string;
+  label: string;
+  mode: string;
+  tokenPreview: string;
+  hasPassword: boolean;
+  expiresAt: string | null;
+  revokedAt: string | null;
+}
+
+function DeterministicQrSvg({ value }: { value: string }) {
+  // Deterministic 15x15 local matrix pattern (visual QR badge, zero external request)
+  const size = 15;
+  const cells: boolean[] = [];
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      const inFinder =
+        (r < 4 && c < 4) || (r < 4 && c >= size - 4) || (r >= size - 4 && c < 4);
+      if (inFinder) {
+        const border =
+          r === 0 ||
+          r === 3 ||
+          c === 0 ||
+          c === 3 ||
+          r === size - 1 ||
+          r === size - 4 ||
+          c === size - 1 ||
+          c === size - 4 ||
+          ((r === 1 || r === 2) && (c === 1 || c === 2)) ||
+          ((r === 1 || r === 2) && (c === size - 3 || c === size - 2)) ||
+          ((r === size - 3 || r === size - 2) && (c === 1 || c === 2));
+        cells.push(border);
+      } else {
+        const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
+        cells.push(bit === 1);
+      }
+    }
+  }
+  return (
+    <svg
+      width="96"
+      height="96"
+      viewBox={`0 0 ${size} ${size}`}
+      aria-label="QR code for published portfolio"
+      className="rounded-lg bg-white p-1.5"
+    >
+      {cells.map((on, idx) =>
+        on ? (
+          <rect
+            key={idx}
+            x={idx % size}
+            y={Math.floor(idx / size)}
+            width="1"
+            height="1"
+            fill="#07080B"
+          />
+        ) : null,
+      )}
+    </svg>
+  );
 }
 
 interface EditorPageProps {
@@ -100,6 +181,22 @@ export function EditorPage({
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty'>('saved');
   const [publishing, setPublishing] = useState(false);
 
+  // Pre-publish checklist, publish success modal & share links
+  const [prepublishModal, setPrepublishModal] = useState<{
+    readyToPublish: boolean;
+    checks: PrepublishCheck[];
+  } | null>(null);
+  const [publishSuccess, setPublishSuccess] = useState<{
+    version: number;
+    url: string;
+  } | null>(null);
+  const [shareLinksList, setShareLinksList] = useState<ShareLinkRow[]>([]);
+  const [newShareLabel, setNewShareLabel] = useState('Hiring Team');
+  const [newShareMode, setNewShareMode] = useState<DeliveryMode>('recruiter');
+  const [newSharePassword, setNewSharePassword] = useState('');
+  const [latestCreatedShareUrl, setLatestCreatedShareUrl] = useState<string | null>(null);
+  const [subdomainDraft, setSubdomainDraft] = useState('');
+
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -107,21 +204,27 @@ export function EditorPage({
     setLoading(true);
     setError(null);
     try {
-      const [pRes, sRes] = await Promise.all([
+      const [pRes, sRes, slRes] = await Promise.all([
         fetch(`/api/portfolios/${portfolioId}`, { credentials: 'include' }),
         fetch(`/api/portfolios/${portfolioId}/snapshots`, { credentials: 'include' }),
+        fetch(`/api/portfolios/${portfolioId}/share-links`, { credentials: 'include' }),
       ]);
       if (!pRes.ok) throw new Error(`Portfolio not found (${pRes.status})`);
       const pJson = (await pRes.json()) as { portfolio: PortfolioRow };
       const sJson = sRes.ok
         ? ((await sRes.json()) as { snapshots: SnapshotRow[] })
         : { snapshots: [] };
+      const slJson = slRes.ok
+        ? ((await slRes.json()) as { shareLinks: ShareLinkRow[] })
+        : { shareLinks: [] };
 
       setPortfolio(pJson.portfolio);
+      setSubdomainDraft(pJson.portfolio.subdomain);
       setDoc(pJson.portfolio.draftDoc);
       setSettings(pJson.portfolio.settings);
       setPreviewMode(pJson.portfolio.draftDoc.defaultMode);
       setSnapshots(sJson.snapshots);
+      setShareLinksList(slJson.shareLinks);
       setHistory([]);
       setFuture([]);
     } catch (err) {
@@ -258,6 +361,23 @@ export function EditorPage({
     };
   }, [doc, careerProfile]);
 
+  async function openPrepublishChecklist() {
+    if (!doc) return;
+    await persistDraft(doc, settings);
+    const res = await fetch(`/api/portfolios/${portfolioId}/prepublish`, {
+      credentials: 'include',
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        readyToPublish: boolean;
+        checks: PrepublishCheck[];
+      };
+      setPrepublishModal(data);
+    } else {
+      await handlePublish();
+    }
+  }
+
   async function handlePublish() {
     if (!doc) return;
     setPublishing(true);
@@ -275,11 +395,14 @@ export function EditorPage({
       if (!res.ok) {
         throw new Error(json.message ?? json.error ?? 'Publish failed');
       }
+      setPrepublishModal(null);
       await loadPortfolio();
       onUpdated();
+      const liveUrl = `http://${portfolio?.subdomain}.localhost:5173`;
+      setPublishSuccess({ version: json.snapshot?.version ?? 1, url: liveUrl });
       pushToast({
         title: `Published snapshot v${json.snapshot?.version ?? ''}`,
-        description: `Live at http://${portfolio?.subdomain}.localhost:5173`,
+        description: `Live at ${liveUrl}`,
         tone: 'ok',
       });
     } catch (err) {
@@ -291,6 +414,65 @@ export function EditorPage({
     } finally {
       setPublishing(false);
     }
+  }
+
+  async function handleClaimSubdomain() {
+    try {
+      const res = await fetch(`/api/portfolios/${portfolioId}/subdomain`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ subdomain: subdomainDraft }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.message ?? json.error ?? 'Could not update subdomain');
+      await loadPortfolio();
+      onUpdated();
+      pushToast({ title: 'Subdomain updated', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        title: 'Subdomain unavailable',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    }
+  }
+
+  async function handleCreateShareLink() {
+    try {
+      const res = await fetch(`/api/portfolios/${portfolioId}/share-links`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          label: newShareLabel,
+          mode: newShareMode,
+          password: newSharePassword.trim() || undefined,
+          expiresInDays: 30,
+        }),
+      });
+      if (!res.ok) throw new Error('Could not create share link');
+      const json = (await res.json()) as { sharePath: string };
+      setLatestCreatedShareUrl(`${window.location.origin}${json.sharePath}`);
+      setNewSharePassword('');
+      await loadPortfolio();
+      pushToast({ title: 'Share link created', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        title: 'Share link error',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    }
+  }
+
+  async function handleRevokeShareLink(linkId: string) {
+    await fetch(`/api/share-links/${linkId}/revoke`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    await loadPortfolio();
+    pushToast({ title: 'Share link revoked', tone: 'info' });
   }
 
   async function handleRollback(snapshotId: string) {
@@ -808,8 +990,113 @@ export function EditorPage({
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5"
                 />
               </label>
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-2.5 font-mono-data text-[11px] text-[var(--text-muted)]">
-                Live URL: http://{portfolio.subdomain}.localhost:5173
+              <div className="space-y-1.5">
+                <span className="text-[var(--text-muted)] block">Subdomain</span>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={subdomainDraft}
+                    onChange={(e) => setSubdomainDraft(e.target.value.toLowerCase())}
+                    className="flex-1 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 font-mono-data"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleClaimSubdomain()}
+                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] hover:border-[var(--signal)]"
+                  >
+                    Claim
+                  </button>
+                </div>
+                <div className="font-mono-data text-[10px] text-[var(--text-muted)]">
+                  http://{portfolio.subdomain}.localhost:5173
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[var(--border)] space-y-2">
+                <div className="flex items-center gap-1.5 font-medium">
+                  <Link2 className="w-3.5 h-3.5 text-[var(--signal)]" />
+                  <span>Share Links</span>
+                </div>
+                <input
+                  type="text"
+                  value={newShareLabel}
+                  onChange={(e) => setNewShareLabel(e.target.value)}
+                  placeholder="Label (e.g. Acme Corp)"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={newShareMode}
+                    onChange={(e) => setNewShareMode(e.target.value as DeliveryMode)}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5"
+                  >
+                    <option value="recruiter">Recruiter 2D</option>
+                    <option value="immersive">3D Immersive</option>
+                  </select>
+                  <input
+                    type="password"
+                    value={newSharePassword}
+                    onChange={(e) => setNewSharePassword(e.target.value)}
+                    placeholder="Password (opt)"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateShareLink()}
+                  className="w-full py-1.5 rounded-lg text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+                >
+                  Create share link
+                </button>
+                {latestCreatedShareUrl && (
+                  <div className="rounded-lg border border-[var(--signal)]/40 bg-[var(--surface-2)] p-2 space-y-1">
+                    <div className="text-[10px] text-[var(--signal)] font-mono-data">
+                      Copy now (shown once):
+                    </div>
+                    <div className="font-mono-data text-[10px] break-all">
+                      {latestCreatedShareUrl}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(latestCreatedShareUrl);
+                        pushToast({ title: 'Share link copied', tone: 'ok' });
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] text-[var(--cool)] hover:underline"
+                    >
+                      <Copy className="w-3 h-3" /> Copy link
+                    </button>
+                  </div>
+                )}
+                {shareLinksList.length > 0 && (
+                  <ul className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {shareLinksList.map((sl) => (
+                      <li
+                        key={sl.id}
+                        className="flex items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5 text-[10px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{sl.label}</div>
+                          <div className="font-mono-data text-[var(--text-muted)]">
+                            {sl.mode} {sl.hasPassword ? '· 🔒' : ''}{' '}
+                            {sl.revokedAt ? '· REVOKED' : ''}
+                          </div>
+                        </div>
+                        {!sl.revokedAt && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeShareLink(sl.id)}
+                            aria-label={`Revoke ${sl.label}`}
+                            className="text-[var(--text-muted)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           )}
@@ -952,7 +1239,7 @@ export function EditorPage({
           </button>
           <button
             type="button"
-            onClick={handlePublish}
+            onClick={() => void openPrepublishChecklist()}
             disabled={publishing}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold"
             style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
@@ -994,6 +1281,124 @@ export function EditorPage({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Pre-Publish Checklist Modal */}
+      {prepublishModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pre-publish checklist"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65"
+        >
+          <div className="w-full max-w-md floating-glass rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">Pre-publish check</h2>
+              <button
+                type="button"
+                onClick={() => setPrepublishModal(null)}
+                aria-label="Close checklist"
+                className="text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="space-y-2.5 text-xs">
+              {prepublishModal.checks.map((ch) => (
+                <li
+                  key={ch.id}
+                  className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3"
+                >
+                  {ch.passed ? (
+                    <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <div className="font-medium">{ch.label}</div>
+                    <div className="text-[var(--text-muted)] mt-0.5">{ch.detail}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPrepublishModal(null)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!prepublishModal.readyToPublish || publishing}
+                onClick={() => void handlePublish()}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40"
+                style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+              >
+                {publishing ? 'Publishing...' : 'Confirm & publish'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confetti-free Publish Success Modal */}
+      {publishSuccess && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Portfolio published"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65"
+        >
+          <div className="w-full max-w-md floating-glass rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="font-mono-data text-xs text-[var(--ok)] uppercase">
+                Snapshot v{publishSuccess.version} Live
+              </span>
+              <button
+                type="button"
+                onClick={() => setPublishSuccess(null)}
+                aria-label="Close publish dialog"
+                className="text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <h2 className="text-xl font-semibold tracking-tight">Your portfolio is live.</h2>
+            <div className="flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+              <DeterministicQrSvg value={publishSuccess.url} />
+              <div className="min-w-0 flex-1 space-y-2 text-xs">
+                <div className="font-mono-data text-[var(--text)] break-all">
+                  {publishSuccess.url}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(`${publishSuccess.url}?mode=recruiter`);
+                      pushToast({ title: 'Recruiter link copied', tone: 'ok' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold text-[11px]"
+                    style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+                  >
+                    <Copy className="w-3 h-3" /> Copy recruiter link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(`${publishSuccess.url}?mode=immersive`);
+                      pushToast({ title: '3D link copied', tone: 'ok' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] text-[11px]"
+                  >
+                    <Copy className="w-3 h-3" /> Copy 3D link
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

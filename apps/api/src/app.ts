@@ -15,6 +15,7 @@ import { createProtectedRoutes } from './routes/protected.js';
 import { createImportRoutes } from './import/routes.js';
 import { createPublicPortfolioRoutes } from './routes/public-portfolio.js';
 import { createAiRoutes } from './ai/routes.js';
+import { createShareLinkRoutes } from './routes/share-links.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -70,6 +71,7 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/auth', createAuthRoutes(dbCtx));
   app.route('/api/import', createImportRoutes(dbCtx, storage));
   app.route('/api/ai', createAiRoutes(dbCtx));
+  app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createProtectedRoutes(dbCtx, storage));
   app.route('/', createPublicPortfolioRoutes(dbCtx, storage));
 

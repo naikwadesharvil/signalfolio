@@ -11,8 +11,15 @@ import {
   renderSitemapXml,
 } from '@signalfolio/renderer';
 import type { DatabaseContext } from '../db/client.js';
-import { careerProfiles, portfolioSnapshots, portfolios } from '../db/schema.js';
+import {
+  careerProfiles,
+  portfolioSnapshots,
+  portfolios,
+  shareLinks,
+  tailoredViews,
+} from '../db/schema.js';
 import type { StorageAdapter } from '../storage/adapter.js';
+import { hashToken, verifyPassword } from '../auth/crypto.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sceneBundlePath = path.resolve(__dirname, '../../../../packages/scenes/dist-bundle/sf-scene.js');
@@ -147,6 +154,128 @@ export function createPublicPortfolioRoutes(
     const sub = c.req.param('subdomain').toLowerCase();
     const origin = new URL(c.req.url).origin;
     return servePortfolioPage(c, sub, `${origin}/p/${sub}`);
+  });
+
+  // Share link routes (/s/:token)
+  async function handleShareRequest(c: Context, suppliedPassword?: string) {
+    const rawToken = c.req.param('token') ?? '';
+    const tokenHash = hashToken(rawToken);
+    const linkRows = await dbCtx.db
+      .select()
+      .from(shareLinks)
+      .where(eq(shareLinks.tokenHash, tokenHash))
+      .limit(1);
+
+    const link = linkRows[0];
+    if (!link) {
+      return c.html(
+        '<!doctype html><html><body style="font-family:sans-serif;background:#07080B;color:#E8EAF0;padding:48px"><h1>Link not found</h1><p>This share link is invalid.</p></body></html>',
+        404,
+      );
+    }
+    if (link.revokedAt) {
+      return c.html(
+        '<!doctype html><html><body style="font-family:sans-serif;background:#07080B;color:#E8EAF0;padding:48px"><h1>Link revoked</h1><p>The owner has revoked access to this link.</p></body></html>',
+        410,
+      );
+    }
+    if (link.expiresAt && link.expiresAt.getTime() < Date.now()) {
+      return c.html(
+        '<!doctype html><html><body style="font-family:sans-serif;background:#07080B;color:#E8EAF0;padding:48px"><h1>Link expired</h1><p>This share link has expired.</p></body></html>',
+        410,
+      );
+    }
+
+    if (link.passwordHash) {
+      const ok = suppliedPassword ? verifyPassword(suppliedPassword, link.passwordHash) : false;
+      if (!ok) {
+        const errHtml = suppliedPassword
+          ? '<p style="color:#FF6B6B;font-size:13px">Incorrect passphrase. Try again.</p>'
+          : '';
+        return c.html(
+          `<!doctype html><html><body style="font-family:system-ui,sans-serif;background:#07080B;color:#E8EAF0;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">
+            <form method="POST" style="background:#0E1117;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:32px;max-width:360px;width:100%">
+              <div style="font-family:monospace;font-size:11px;color:#C6F24E;margin-bottom:8px">PROTECTED PORTFOLIO LINK</div>
+              <h1 style="margin:0 0 8px;font-size:20px">${link.label.replace(/</g, '&lt;')}</h1>
+              <p style="color:#8A93A6;font-size:13px;margin:0 0 16px">Enter the passphrase shared with you to view this portfolio.</p>
+              ${errHtml}
+              <input name="password" type="password" required placeholder="Passphrase" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.16);background:#151A23;color:#E8EAF0;margin-bottom:12px" />
+              <button type="submit" style="width:100%;padding:10px;border:none;border-radius:8px;background:#C6F24E;color:#0B1200;font-weight:600;cursor:pointer">Unlock portfolio</button>
+            </form>
+          </body></html>`,
+          suppliedPassword ? 401 : 200,
+        );
+      }
+    }
+
+    const portRows = await dbCtx.db
+      .select()
+      .from(portfolios)
+      .where(eq(portfolios.id, link.portfolioId))
+      .limit(1);
+    const port = portRows[0];
+    if (!port) return c.text('Portfolio not found', 404);
+
+    let bundle = await loadPublishedBundle(port.subdomain);
+    if (!bundle) {
+      // Allow share link preview from draft if not published yet
+      const cpRows = await dbCtx.db
+        .select()
+        .from(careerProfiles)
+        .where(eq(careerProfiles.id, port.careerProfileId))
+        .limit(1);
+      if (!cpRows[0]) return c.text('Profile missing', 404);
+      bundle = {
+        portfolioId: port.id,
+        portfolioDoc: port.draftDoc,
+        profileDoc: cpRows[0].doc,
+        snapshotId: 'draft',
+      };
+    }
+
+    let tailoredLabel: string | undefined;
+    let highlightedProjectIds: string[] | undefined;
+    if (link.tailoredViewId) {
+      const tvRows = await dbCtx.db
+        .select()
+        .from(tailoredViews)
+        .where(eq(tailoredViews.id, link.tailoredViewId))
+        .limit(1);
+      const tv = tvRows[0];
+      if (tv) {
+        tailoredLabel = `${tv.jobTitle} · ${tv.company}`;
+        const sel = tv.selection as { projectIds?: string[] };
+        highlightedProjectIds = sel.projectIds;
+      }
+    }
+
+    const modeParam = c.req.query('mode');
+    const mode: DeliveryMode =
+      modeParam === 'immersive' || modeParam === 'recruiter'
+        ? modeParam
+        : (link.mode as DeliveryMode);
+
+    const origin = new URL(c.req.url).origin;
+    const html = renderPortfolioHtml({
+      profile: bundle.profileDoc,
+      portfolio: bundle.portfolioDoc,
+      canonicalUrl: `${origin}/s/${rawToken}`,
+      mode,
+      ogImageUrl: `${origin}/p/${port.subdomain}/og.svg`,
+      sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
+      shareToken: rawToken,
+      tailoredLabel,
+      highlightedProjectIds,
+    });
+    applySecurityHeaders(c);
+    return c.html(html);
+  }
+
+  router.get('/s/:token', (c) => handleShareRequest(c));
+  router.post('/s/:token', async (c) => {
+    const form = await c.req.formData().catch(() => null);
+    const pw = form?.get('password');
+    return handleShareRequest(c, typeof pw === 'string' ? pw : undefined);
   });
 
   router.get('/p/:subdomain/og.svg', async (c) => {

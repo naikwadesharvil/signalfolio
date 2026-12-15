@@ -53,7 +53,19 @@ export default defineConfig({
     host: true,
     allowedHosts: true,
     proxy: {
-      '/api': {
+      '/api/': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
+      '/s/': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
+      '/p/': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+      },
+      '/sf-scene/': {
         target: 'http://127.0.0.1:3001',
         changeOrigin: true,
       },

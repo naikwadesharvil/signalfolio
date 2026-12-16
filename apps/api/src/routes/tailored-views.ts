@@ -14,6 +14,7 @@ import {
 } from '../db/schema.js';
 import { generateOpaqueToken, hashToken } from '../auth/crypto.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
+import { getFeatureSwitches } from '../lib/system-settings.js';
 
 const CreateTailoredViewSchema = z.object({
   jobTitle: z.string().min(1).max(120),
@@ -38,6 +39,10 @@ export function createTailoredViewRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.post('/portfolios/:id/tailored-views', async (c) => {
     const user = requireAuth(c);
+    const switches = await getFeatureSwitches(dbCtx);
+    if (!switches.aiEnabled) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are temporarily disabled by an administrator.' }, 403);
+    }
     const id = c.req.param('id');
 
     const portRows = await dbCtx.db

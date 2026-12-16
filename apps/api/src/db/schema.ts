@@ -43,8 +43,24 @@ export const profiles = pgTable('profiles', {
   handle: text('handle').notNull().unique(),
   displayName: text('display_name').notNull(),
   plan: text('plan').default('free').notNull(),
+  role: text('role').default('user').notNull(),
+  status: text('status').default('active').notNull(),
+  suspensionReason: text('suspension_reason'),
+  emailConfirmedAt: timestamp('email_confirmed_at', { withTimezone: true }),
   locale: text('locale').default('en-US').notNull(),
   intakeRole: text('intake_role').default('developer').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const authTokens = pgTable('auth_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -123,6 +139,8 @@ export const portfolios = pgTable('portfolios', {
   draftDoc: jsonb('draft_doc').$type<PortfolioDoc>().notNull(),
   settings: jsonb('settings').$type<PortfolioSettings>().notNull(),
   status: text('status').default('draft').notNull(),
+  unpublishReason: text('unpublish_reason'),
+  unpublishedByAdminAt: timestamp('unpublished_by_admin_at', { withTimezone: true }),
   currentSnapshotId: uuid('current_snapshot_id'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -257,4 +275,19 @@ export const auditLog = pgTable('audit_log', {
   target: text('target').notNull(),
   at: timestamp('at', { withTimezone: true }).defaultNow().notNull(),
   meta: jsonb('meta').$type<Record<string, unknown>>().default({}).notNull(),
+});
+
+export const portfolioReports = pgTable('portfolio_reports', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  portfolioId: uuid('portfolio_id')
+    .notNull()
+    .references(() => portfolios.id, { onDelete: 'cascade' }),
+  reporterUserId: uuid('reporter_user_id').references(() => users.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull(),
+  details: text('details').default('').notNull(),
+  status: text('status').default('open').notNull(),
+  resolutionNote: text('resolution_note').default('').notNull(),
+  resolvedByUserId: uuid('resolved_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

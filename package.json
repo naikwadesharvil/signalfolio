@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "db:seed": "pnpm --filter @signalfolio/api db:seed",
+    "admin:create": "pnpm --filter @signalfolio/api admin:create",
     "check:budgets": "node scripts/check-budgets.mjs",
     "verify:e2e": "node scripts/e2e-and-audit.mjs"
   },

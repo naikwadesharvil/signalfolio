@@ -29,8 +29,22 @@ CREATE TABLE IF NOT EXISTS profiles (
   handle TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL,
   plan TEXT NOT NULL DEFAULT 'free',
+  role TEXT NOT NULL DEFAULT 'user',
+  status TEXT NOT NULL DEFAULT 'active',
+  suspension_reason TEXT,
+  email_confirmed_at TIMESTAMPTZ,
   locale TEXT NOT NULL DEFAULT 'en-US',
   intake_role TEXT NOT NULL DEFAULT 'developer',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -202,6 +216,32 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   meta JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+CREATE TABLE IF NOT EXISTS portfolio_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  portfolio_id UUID NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+  reporter_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  reason TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  resolution_note TEXT NOT NULL DEFAULT '',
+  resolved_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS reporter_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS resolution_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE portfolio_reports DROP COLUMN IF EXISTS subdomain;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS unpublish_reason TEXT;
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS unpublished_by_admin_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS idx_portfolio_reports_status ON portfolio_reports(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_auth_tokens_hash ON auth_tokens(token_hash);
 
 CREATE INDEX IF NOT EXISTS idx_portfolios_subdomain ON portfolios(subdomain);
 CREATE INDEX IF NOT EXISTS idx_share_links_token_hash ON share_links(token_hash);

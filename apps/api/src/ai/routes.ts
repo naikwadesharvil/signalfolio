@@ -12,11 +12,7 @@ import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import { aiRuns, careerProfiles, portfolios } from '../db/schema.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
-
-const PLAN_QUOTAS: Record<string, number> = {
-  free: 25,
-  pro: 250,
-};
+import { getFeatureSwitches, getQuotaOverrides } from '../lib/system-settings.js';
 
 const ImproveSchema = z.object({
   text: z.string().min(1).max(600),
@@ -51,19 +47,27 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   async function getQuotaSummary(userId: string, plan: string) {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const runs = await dbCtx.db
-      .select({
-        costMicros: aiRuns.costMicros,
-        inputTokens: aiRuns.inputTokens,
-        outputTokens: aiRuns.outputTokens,
-      })
-      .from(aiRuns)
-      .where(and(eq(aiRuns.userId, userId), gte(aiRuns.createdAt, since)));
+    const [runs, overrides] = await Promise.all([
+      dbCtx.db
+        .select({
+          costMicros: aiRuns.costMicros,
+          inputTokens: aiRuns.inputTokens,
+          outputTokens: aiRuns.outputTokens,
+        })
+        .from(aiRuns)
+        .where(and(eq(aiRuns.userId, userId), gte(aiRuns.createdAt, since))),
+      getQuotaOverrides(dbCtx),
+    ]);
 
-    const limit = PLAN_QUOTAS[plan] ?? 25;
+    const limit = plan === 'pro' ? overrides.proMonthlyCalls : overrides.freeMonthlyCalls;
     const used = runs.length;
     const totalCostMicros = runs.reduce((acc, r) => acc + r.costMicros, 0);
     return { limit, used, remaining: Math.max(0, limit - used), totalCostMicros };
+  }
+
+  async function ensureAiEnabled(): Promise<boolean> {
+    const switches = await getFeatureSwitches(dbCtx);
+    return switches.aiEnabled;
   }
 
   async function enforceQuotaAndLog(
@@ -140,6 +144,9 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.post('/improve', async (c) => {
     const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are temporarily disabled by an administrator.' }, 403);
+    }
     const quota = await getQuotaSummary(user.id, user.plan);
     if (quota.remaining <= 0) {
       return c.json(
@@ -162,6 +169,9 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.post('/ask-questions', async (c) => {
     const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are temporarily disabled by an administrator.' }, 403);
+    }
     const body = await c.req.json().catch(() => null);
     const parsed = AskQuestionsSchema.safeParse(body);
     if (!parsed.success) {
@@ -187,6 +197,9 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.post('/case-study', async (c) => {
     const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are temporarily disabled by an administrator.' }, 403);
+    }
     const quota = await getQuotaSummary(user.id, user.plan);
     if (quota.remaining <= 0) {
       return c.json(
@@ -208,6 +221,9 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.post('/critic', async (c) => {
     const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are temporarily disabled by an administrator.' }, 403);
+    }
     const quota = await getQuotaSummary(user.id, user.plan);
     if (quota.remaining <= 0) {
       return c.json(

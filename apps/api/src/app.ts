@@ -6,7 +6,9 @@ import { systemMeta } from './db/schema.js';
 import type { StorageAdapter } from './storage/adapter.js';
 import { SCHEMA_VERSION } from '@signalfolio/schema';
 import {
+  AdminRequiredError,
   AuthRequiredError,
+  SuspendedUserError,
   createSessionMiddleware,
   type AppEnv,
 } from './auth/middleware.js';
@@ -20,6 +22,8 @@ import { createAccountRoutes } from './routes/account.js';
 import { createTailoredViewRoutes } from './routes/tailored-views.js';
 import { createAnalyticsRoutes } from './routes/analytics.js';
 import { createBillingDomainsRoutes } from './routes/billing-domains.js';
+import { createAdminRoutes } from './routes/admin.js';
+import { createPublicReportRoutes } from './routes/public-reports.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -32,6 +36,12 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.onError((err, c) => {
     if (err instanceof AuthRequiredError) {
       return c.json({ error: 'unauthorized', message: err.message }, 401);
+    }
+    if (err instanceof SuspendedUserError) {
+      return c.json({ error: 'account_suspended', message: err.message }, 403);
+    }
+    if (err instanceof AdminRequiredError) {
+      return c.json({ error: 'forbidden', message: err.message }, 403);
     }
     console.error('Unhandled API error:', err);
     return c.json({ error: 'internal_error' }, 500);
@@ -84,6 +94,8 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/ai', createAiRoutes(dbCtx));
   app.route('/api/analytics', createAnalyticsRoutes(dbCtx));
   app.route('/api/account', createAccountRoutes(dbCtx, storage));
+  app.route('/api/admin', createAdminRoutes(dbCtx));
+  app.route('/api/public', createPublicReportRoutes(dbCtx));
   app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createTailoredViewRoutes(dbCtx));
   app.route('/api', createBillingDomainsRoutes(dbCtx));

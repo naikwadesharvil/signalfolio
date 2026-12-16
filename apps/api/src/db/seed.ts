@@ -13,6 +13,7 @@ import {
   analyticsDaily,
   careerProfileRevisions,
   careerProfiles,
+  portfolioReports,
   portfolioSnapshots,
   portfolios,
   profiles,
@@ -21,6 +22,8 @@ import {
   users,
 } from './schema.js';
 import { hashPassword } from '../auth/crypto.js';
+import { ensureAdminAccount } from '../admin/create-admin.js';
+import { DEFAULT_FEATURE_SWITCHES, DEFAULT_QUOTA_OVERRIDES } from '../lib/system-settings.js';
 
 function buildJordanProfile(): CareerProfileDoc {
   const imp = makeProvenance('imported', { ref: 'jordan-resume.pdf', confidence: 0.96 });
@@ -463,11 +466,8 @@ function buildMateoProfile(): CareerProfileDoc {
 
 export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
   const existingUsers = await dbCtx.db.select().from(users).limit(1);
-  if (existingUsers.length > 0) {
-    return;
-  }
-
-  // 1. Seed templates
+  if (existingUsers.length === 0) {
+    // 1. Seed templates
   const templateRows = [
     {
       key: 'constellation',
@@ -571,7 +571,10 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
       handle: spec.handle,
       displayName: spec.profile.basics.name,
       plan: spec.plan,
+      role: 'user',
+      status: 'active',
       intakeRole: spec.intakeRole,
+      emailConfirmedAt: new Date(),
     });
 
     const [cp] = await dbCtx.db
@@ -664,6 +667,64 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
       }
     }
   }
+  }
+
+  // 3. Idempotently ensure default local admin exists
+  const existingAdmin = await dbCtx.db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, 'admin@signalfolio.local'))
+    .limit(1);
+  if (existingAdmin.length === 0) {
+    await ensureAdminAccount(dbCtx, {
+      email: 'admin@signalfolio.local',
+      password: 'AdminPass2026!',
+      name: 'SignalFolio Admin',
+    });
+  }
+
+  // 4. Idempotently ensure system feature switches and quota overrides exist
+  const switchesMeta = await dbCtx.db
+    .select()
+    .from(systemMeta)
+    .where(eq(systemMeta.key, 'feature_switches'))
+    .limit(1);
+  if (switchesMeta.length === 0) {
+    await dbCtx.db.insert(systemMeta).values({
+      key: 'feature_switches',
+      value: JSON.stringify(DEFAULT_FEATURE_SWITCHES),
+    });
+  }
+
+  const quotaMeta = await dbCtx.db
+    .select()
+    .from(systemMeta)
+    .where(eq(systemMeta.key, 'quota_overrides'))
+    .limit(1);
+  if (quotaMeta.length === 0) {
+    await dbCtx.db.insert(systemMeta).values({
+      key: 'quota_overrides',
+      value: JSON.stringify(DEFAULT_QUOTA_OVERRIDES),
+    });
+  }
+
+  // 5. Seed one initial moderation report on mateo so /admin -> Reports has non-empty review state
+  const existingReports = await dbCtx.db.select({ id: portfolioReports.id }).from(portfolioReports).limit(1);
+  if (existingReports.length === 0) {
+    const mateoPort = await dbCtx.db
+      .select({ id: portfolios.id })
+      .from(portfolios)
+      .where(eq(portfolios.subdomain, 'mateo'))
+      .limit(1);
+    if (mateoPort[0]) {
+      await dbCtx.db.insert(portfolioReports).values({
+        portfolioId: mateoPort[0].id,
+        reason: 'other',
+        details: 'Synthetic moderation queue seed: verify attribution links on PaperTrail Export.',
+        status: 'open',
+      });
+    }
+  }
 
   // Update seed_version marker
   const existingMeta = await dbCtx.db
@@ -671,11 +732,11 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
     .from(systemMeta)
     .where(eq(systemMeta.key, 'seed_version'));
   if (existingMeta.length === 0) {
-    await dbCtx.db.insert(systemMeta).values({ key: 'seed_version', value: 'phase-A1' });
+    await dbCtx.db.insert(systemMeta).values({ key: 'seed_version', value: 'phase-rbac-1' });
   } else {
     await dbCtx.db
       .update(systemMeta)
-      .set({ value: 'phase-A1', updatedAt: new Date() })
+      .set({ value: 'phase-rbac-1', updatedAt: new Date() })
       .where(eq(systemMeta.key, 'seed_version'));
   }
 }

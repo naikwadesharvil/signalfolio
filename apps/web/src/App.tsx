@@ -8,7 +8,9 @@ import {
   type CommandItem,
 } from '@signalfolio/ui';
 import { AppShell } from './components/AppShell.js';
-import { AuthModal } from './components/AuthModal.js';
+import { AuthModal, type AuthModalMode } from './components/AuthModal.js';
+import { NotFound404Page } from './components/NotFound404Page.js';
+import { SuspendedScreen } from './components/SuspendedScreen.js';
 import { LandingPage } from './pages/LandingPage.js';
 import { OverviewPage } from './pages/OverviewPage.js';
 import { CareerProfilePage } from './pages/CareerProfilePage.js';
@@ -19,7 +21,7 @@ import {
   PortfoliosPage,
   SettingsPage,
 } from './pages/SecondaryPages.js';
-import type { AuthUser, NavDestination, OverviewPayload } from './types.js';
+import type { AuthUser, CapabilitiesPayload, NavDestination, OverviewPayload } from './types.js';
 
 const LazyEditorPage = lazy(() =>
   import('./pages/EditorPage.js').then((m) => ({ default: m.EditorPage })),
@@ -27,12 +29,13 @@ const LazyEditorPage = lazy(() =>
 const LazyTemplatesPage = lazy(() =>
   import('./pages/TemplatesPage.js').then((m) => ({ default: m.TemplatesPage })),
 );
+const LazyAdminPage = lazy(() =>
+  import('./pages/AdminPage.js').then((m) => ({ default: m.AdminPage })),
+);
 
 interface MePayload {
   user: AuthUser | null;
-  capabilities: {
-    githubOAuthConfigured: boolean;
-  };
+  capabilities: CapabilitiesPayload;
 }
 
 function WorkspaceApp() {
@@ -40,9 +43,17 @@ function WorkspaceApp() {
   const [me, setMe] = useState<MePayload | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
+  const [authInitialMode, setAuthInitialMode] = useState<AuthModalMode>('login');
+  const [initialResetToken, setInitialResetToken] = useState('');
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+  );
 
-  const [activeNav, setActiveNav] = useState<NavDestination>('overview');
+  const [activeNav, setActiveNav] = useState<NavDestination>(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? 'admin'
+      : 'overview',
+  );
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -81,12 +92,72 @@ function WorkspaceApp() {
     }
   }, []);
 
+  const navigateTo = useCallback((dest: NavDestination) => {
+    setEditingPortfolioId(null);
+    setActiveNav(dest);
+    if (typeof window !== 'undefined') {
+      const targetPath = dest === 'admin' ? '/admin' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(null, '', targetPath);
+        setPathname(targetPath);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     void loadMe();
   }, [loadMe]);
 
   useEffect(() => {
-    if (me?.user) {
+    function onPopState() {
+      const nextPath = window.location.pathname;
+      setPathname(nextPath);
+      if (nextPath.startsWith('/admin')) {
+        setEditingPortfolioId(null);
+        setActiveNav('admin');
+      } else if (activeNav === 'admin') {
+        setActiveNav('overview');
+      }
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [activeNav]);
+
+  // Handle local auth stub links (?reset_token=..., ?confirm_email_token=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const resetTok = params.get('reset_token');
+    const confirmTok = params.get('confirm_email_token');
+    if (resetTok) {
+      setInitialResetToken(resetTok);
+      setAuthInitialMode('reset');
+      setAuthModalOpen(true);
+      params.delete('reset_token');
+      const clean = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${clean ? `?${clean}` : ''}`);
+    } else if (confirmTok) {
+      params.delete('confirm_email_token');
+      const clean = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${clean ? `?${clean}` : ''}`);
+      fetch('/api/auth/confirm-email-stub', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ token: confirmTok }),
+      })
+        .then(async (res) => {
+          if (res.ok) {
+            pushToast({ title: 'Email confirmation stub completed', tone: 'ok' });
+            await loadMe();
+          }
+        })
+        .catch(() => {});
+    }
+  }, [loadMe, pushToast]);
+
+  useEffect(() => {
+    if (me?.user && me.user.status === 'active') {
       void loadOverview();
       fetch('/api/ai/status', { credentials: 'include' })
         .then((r) => (r.ok ? r.json() : null))
@@ -132,20 +203,14 @@ function WorkspaceApp() {
         group: 'Go',
         label: 'Overview dashboard',
         shortcut: 'G O',
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('overview');
-        },
+        onSelect: () => navigateTo('overview'),
       },
       {
         id: 'nav-portfolios',
         group: 'Go',
         label: 'Portfolios',
         shortcut: 'G P',
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('portfolios');
-        },
+        onSelect: () => navigateTo('portfolios'),
       },
       {
         id: 'nav-career',
@@ -153,10 +218,7 @@ function WorkspaceApp() {
         label: 'Career Profile · Resume Studio',
         shortcut: 'G C',
         keywords: ['resume', 'experience', 'projects', 'skills'],
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('career-profile');
-        },
+        onSelect: () => navigateTo('career-profile'),
       },
       {
         id: 'nav-import',
@@ -164,20 +226,14 @@ function WorkspaceApp() {
         label: 'Import Resume (PDF, DOCX, GitHub)',
         shortcut: 'G I',
         keywords: ['upload', 'pdf', 'docx', 'github', 'review'],
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('import');
-        },
+        onSelect: () => navigateTo('import'),
       },
       {
         id: 'nav-templates',
         group: 'Go',
         label: '3D Templates gallery',
         shortcut: 'G T',
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('templates');
-        },
+        onSelect: () => navigateTo('templates'),
       },
       {
         id: 'nav-ai-studio',
@@ -185,20 +241,14 @@ function WorkspaceApp() {
         label: 'AI Studio · Writing & Portfolio Critic',
         shortcut: 'G U',
         keywords: ['ai', 'critic', 'bullet', 'case study'],
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('ai-studio');
-        },
+        onSelect: () => navigateTo('ai-studio'),
       },
       {
         id: 'nav-analytics',
         group: 'Go',
         label: 'Analytics',
         shortcut: 'G A',
-        onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('analytics');
-        },
+        onSelect: () => navigateTo('analytics'),
       },
       {
         id: 'nav-settings',
@@ -206,10 +256,22 @@ function WorkspaceApp() {
         label: 'Account & export settings',
         shortcut: 'G S',
         onSelect: () => {
-          setEditingPortfolioId(null);
-          setActiveNav('settings');
+          navigateTo('settings');
         },
       },
+      ...(me?.user?.role === 'admin'
+        ? [
+            {
+              id: 'nav-admin',
+              group: 'Admin',
+              label: 'Admin operations console',
+              shortcut: 'G X',
+              onSelect: () => {
+                navigateTo('admin');
+              },
+            },
+          ]
+        : []),
       {
         id: 'act-export-json',
         group: 'Export',
@@ -235,7 +297,7 @@ function WorkspaceApp() {
         },
       },
     ],
-    [],
+    [me?.user?.role, navigateTo],
   );
 
   if (authLoading) {
@@ -249,6 +311,16 @@ function WorkspaceApp() {
     );
   }
 
+  const isAdminPath = pathname.startsWith('/admin');
+
+  if (isAdminPath && me?.user?.role !== 'admin') {
+    return <NotFound404Page onGoHome={() => navigateTo('overview')} />;
+  }
+
+  if (me?.user?.status === 'suspended') {
+    return <SuspendedScreen user={me.user} onLogout={handleLogout} />;
+  }
+
   if (!me?.user) {
     return (
       <>
@@ -258,11 +330,15 @@ function WorkspaceApp() {
             setAuthModalOpen(true);
           }}
           onDemoLogin={() => void handleDemoLogin()}
+          demoLoginEnabled={me?.capabilities.demoLoginEnabled ?? true}
         />
         <AuthModal
           open={authModalOpen}
           initialMode={authInitialMode}
+          initialResetToken={initialResetToken}
           githubConfigured={Boolean(me?.capabilities.githubOAuthConfigured)}
+          demoLoginEnabled={me?.capabilities.demoLoginEnabled ?? true}
+          signupsEnabled={me?.capabilities.featureSwitches?.signupsEnabled ?? true}
           onClose={() => setAuthModalOpen(false)}
           onAuthenticated={async () => {
             await loadMe();
@@ -282,15 +358,9 @@ function WorkspaceApp() {
         headerTitle={editingPortfolioId ? 'Portfolio Editor' : undefined}
         aiLabel={aiBadge.label}
         aiKind={aiBadge.kind}
-        onNavigate={(dest) => {
-          setEditingPortfolioId(null);
-          setActiveNav(dest);
-        }}
+        onNavigate={navigateTo}
         onOpenCommandPalette={() => setPaletteOpen(true)}
-        onNewPortfolio={() => {
-          setEditingPortfolioId(null);
-          setActiveNav('portfolios');
-        }}
+        onNewPortfolio={() => navigateTo('portfolios')}
         onLogout={handleLogout}
       >
         <AnimatePresence mode="wait">
@@ -368,6 +438,17 @@ function WorkspaceApp() {
                   <AiStudioPage overview={overview} onProfileSaved={loadOverview} />
                 )}
                 {activeNav === 'analytics' && <AnalyticsPage />}
+                {activeNav === 'admin' && me.user.role === 'admin' && (
+                  <Suspense
+                    fallback={
+                      <div className="h-[460px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
+                        Loading Admin Console...
+                      </div>
+                    }
+                  >
+                    <LazyAdminPage />
+                  </Suspense>
+                )}
                 {activeNav === 'settings' && (
                   <SettingsPage
                     user={me.user}

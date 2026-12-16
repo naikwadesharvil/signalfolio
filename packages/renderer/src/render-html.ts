@@ -14,6 +14,8 @@ export interface RenderPortfolioOptions {
   tailoredLabel?: string;
   sectionOrderOverride?: string[];
   highlightedProjectIds?: string[];
+  reportEndpoint?: string;
+  reportSubdomain?: string;
 }
 
 const PALETTE_ACCENTS: Record<PalettePreset, { accent: string; secondary: string }> = {
@@ -515,9 +517,92 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
 
     <footer>
       <span>${escapeHtml(profile.basics.name)} · Career Profile Snapshot</span>
-      ${portfolio.showMadeWithBadge ? '<span>Built with SignalFolio</span>' : '<span></span>'}
+      <span style="display:inline-flex;align-items:center;gap:14px;">
+        ${portfolio.showMadeWithBadge ? '<span>Built with SignalFolio</span>' : ''}
+        ${
+          opts.reportEndpoint && opts.reportSubdomain
+            ? '<button id="sf-report-trigger" type="button" style="background:none;border:0;padding:0;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer;">Report this portfolio</button>'
+            : ''
+        }
+      </span>
     </footer>
   </main>
+
+  ${
+    opts.reportEndpoint && opts.reportSubdomain
+      ? `<dialog id="sf-report-dialog" aria-labelledby="sf-report-title" style="max-width:420px;width:calc(100% - 32px);border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.45);">
+          <form id="sf-report-form" method="dialog" style="display:grid;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <h2 id="sf-report-title" style="margin:0;font-size:16px;">Report this portfolio</h2>
+              <button id="sf-report-close" type="button" aria-label="Close report dialog" style="background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 9px;cursor:pointer;">Close</button>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--muted);">Flag abuse or policy issues for SignalFolio moderators.</p>
+            <label style="display:grid;gap:6px;font-size:13px;">
+              <span>Reason</span>
+              <select id="sf-report-reason" required style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;">
+                <option value="spam">Spam or scam</option>
+                <option value="impersonation">Impersonation</option>
+                <option value="offensive">Offensive or harmful content</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label style="display:grid;gap:6px;font-size:13px;">
+              <span>Details (optional)</span>
+              <textarea id="sf-report-details" rows="3" maxlength="800" placeholder="Add brief context for moderators..." style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;resize:vertical;"></textarea>
+            </label>
+            <p id="sf-report-status" role="status" style="margin:0;font-size:12px;color:var(--signal);display:none;"></p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button id="sf-report-cancel" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;">Cancel</button>
+              <button id="sf-report-submit" type="submit" style="padding:8px 14px;border-radius:8px;border:0;background:var(--signal);color:var(--bg);font-weight:600;cursor:pointer;">Submit report</button>
+            </div>
+          </form>
+        </dialog>
+        <script defer>
+          (function(){
+            var btn = document.getElementById('sf-report-trigger');
+            var dlg = document.getElementById('sf-report-dialog');
+            var form = document.getElementById('sf-report-form');
+            var closeBtn = document.getElementById('sf-report-close');
+            var cancelBtn = document.getElementById('sf-report-cancel');
+            var statusEl = document.getElementById('sf-report-status');
+            var submitBtn = document.getElementById('sf-report-submit');
+            if (!btn || !dlg || !form) return;
+            var closeDlg = function(){ if (dlg.open) dlg.close(); };
+            btn.addEventListener('click', function(){
+              statusEl.style.display = 'none';
+              statusEl.textContent = '';
+              submitBtn.disabled = false;
+              if (typeof dlg.showModal === 'function') dlg.showModal();
+              else dlg.setAttribute('open', 'open');
+            });
+            closeBtn.addEventListener('click', closeDlg);
+            cancelBtn.addEventListener('click', closeDlg);
+            form.addEventListener('submit', function(e){
+              e.preventDefault();
+              submitBtn.disabled = true;
+              fetch(${JSON.stringify(opts.reportEndpoint)}, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  subdomain: ${JSON.stringify(opts.reportSubdomain)},
+                  reason: document.getElementById('sf-report-reason').value,
+                  details: document.getElementById('sf-report-details').value
+                })
+              }).then(function(r){
+                if (!r.ok) throw new Error('Request failed');
+                statusEl.textContent = 'Report submitted to moderators. Thank you.';
+                statusEl.style.display = 'block';
+                setTimeout(closeDlg, 900);
+              }).catch(function(){
+                statusEl.textContent = 'Unable to submit report right now.';
+                statusEl.style.display = 'block';
+                submitBtn.disabled = false;
+              });
+            });
+          })();
+        </script>`
+      : ''
+  }
 
   ${
     isImmersive && opts.sceneScriptUrl

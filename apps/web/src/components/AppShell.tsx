@@ -11,6 +11,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  Shield,
   Sparkles,
 } from 'lucide-react';
 import type { AuthUser, NavDestination } from '../types.js';
@@ -63,7 +64,21 @@ export function AppShell({
   onLogout,
   children,
 }: AppShellProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsedInit = false;
+  const [collapsed, setCollapsed] = useState(collapsedInit);
+  const visibleNavItems =
+    user.role === 'admin'
+      ? [
+          ...NAV_ITEMS,
+          {
+            id: 'admin' as NavDestination,
+            label: 'Admin',
+            shortLabel: 'Admin',
+            shortcut: 'G X',
+            icon: Shield,
+          },
+        ]
+      : NAV_ITEMS;
 
   // Two-key "g + <letter>" navigation shortcuts (when not typing in an input)
   useEffect(() => {
@@ -96,12 +111,13 @@ export function AppShell({
         else if (key === 'u') onNavigate('ai-studio');
         else if (key === 'a') onNavigate('analytics');
         else if (key === 's') onNavigate('settings');
+        else if (key === 'x' && user.role === 'admin') onNavigate('admin');
         gPressedAt = 0;
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onNavigate]);
+  }, [onNavigate, user.role]);
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
@@ -147,7 +163,7 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 px-2.5 space-y-1" aria-label="Workspace navigation">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeNav === item.id;
             return (
@@ -205,7 +221,7 @@ export function AppShell({
           <div className="flex items-center gap-2 min-w-0">
             <span className="md:hidden h-2 w-2 rounded-full bg-[var(--signal)]" />
             <span className="text-sm font-medium capitalize truncate">
-              {headerTitle ?? NAV_ITEMS.find((i) => i.id === activeNav)?.label ?? 'Workspace'}
+              {headerTitle ?? visibleNavItems.find((i) => i.id === activeNav)?.label ?? 'Workspace'}
             </span>
             {user.isDemo && (
               <span className="hidden lg:inline-flex font-mono-data text-[10px] px-2 py-0.5 rounded-full border border-[var(--signal)]/40 text-[var(--signal)] whitespace-nowrap shrink-0">

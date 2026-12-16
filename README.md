@@ -45,7 +45,7 @@ On first run, the API initializes an embedded local **PGlite** (PostgreSQL in We
 ## Key Capabilities
 
 - **Career Profile Studio & Revisions:** Single Zod-validated profile feeding every view, ATS resume, and 3D scene, with revision history and source provenance chips.
-- **Resume & GitHub Import:** Upload PDF/DOCX/TXT/JSON resumes with magic-byte checks, split-view span review prior to confirmation, scanned-PDF detection, raw upload purge after confirmation, and read-only GitHub import (graceful mock fallback when no token is configured).
+- **Resume-to-Portfolio Wizard (Primary Flow):** Drop PDF/DOCX or paste resume text from the Landing page, Dashboard empty state, or "New portfolio" button (`Uploading → Reading → Understanding → Checking → Building`), surviving page refreshes and supporting cancel/discard. Uses coordinate-aware PDF/DOCX extraction, offline local OCR fallback (`tesseract.js`) for scanned PDFs, deterministic contact/date extractors, split-view span review with add/edit/remove/reorder, automatic role-to-template selection (`Constellation`, `Gallery`, `Path`), instant raw-upload deletion after parsing, and one-click publishing with scannable QR code + ATS PDF export. See [docs/reports/resume-to-portfolio.md](docs/reports/resume-to-portfolio.md) and [docs/reports/import-accuracy.md](docs/reports/import-accuracy.md).
 - **Recruiter Mode + 3 Procedural 3D Templates:** Pre-rendered static HTML Recruiter mode (`< 25 KB` gzipped, zero required JS) paired with `Constellation`, `Path`, and `Gallery` R3F scenes, semantic DOM mirrors, quality tiers, and FPS auto-downgrade.
 - **Evidence-Bound AI Studio:** Bullet improver, 3-question gap filler, repo-to-case-study drafter, portfolio critic, and Claims Ledger publish gate, supporting Mock (default), local Ollama (auto-detected if model available), and a disabled-without-key Hosted adapter with per-user quotas and cost logging.
 - **Job-Tailored Views & Privacy-Friendly Analytics:** Reorder existing facts for target roles without fabrication, generate password/expiry-protected share links, and view cookie-free daily visitor metrics.
@@ -68,12 +68,12 @@ On first run, the API initializes an embedded local **PGlite** (PostgreSQL in We
 │   ├── ai/                  # Provider adapters (Mock/Ollama/Hosted), parser, assist, health, tailoring
 │   ├── exporters/           # ATS PDF (Playwright), DOCX, and Static-Site ZIP builders
 │   └── ui/                  # Obsidian & Signal design tokens, CommandPalette, Toast, states
-├── fixtures/resumes/        # 10 synthetic resume fixtures (no real personal data)
-├── scripts/                 # Bundle-size gate check & Playwright Lighthouse/Axe/E2E suite
+├── fixtures/resumes/        # 25+ synthetic resume fixtures + scanned PDF + manifest (no real personal data)
+├── scripts/                 # Bundle-size gate check, accuracy harness & Playwright E2E/Axe/Lighthouse suites
 └── docs/
     ├── BLUEPRINT.md         # Product & technical source of truth
     ├── adr/                 # Architecture Decision Records
-    └── reports/             # Phase reports (A0–A10, B1–B12) and FINAL.md
+    └── reports/             # Phase reports, import-accuracy.md, resume-to-portfolio.md, admin.md, FINAL.md
 ```
 
 ---

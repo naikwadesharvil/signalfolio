@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import type {
   CameraMode,
   CareerProfileDoc,
@@ -19,6 +20,7 @@ import {
   ArrowUp,
   CheckCircle2,
   Copy,
+  Download,
   Eye,
   EyeOff,
   History,
@@ -65,60 +67,39 @@ interface ShareLinkRow {
   revokedAt: string | null;
 }
 
-function DeterministicQrSvg({ value }: { value: string }) {
-  // Deterministic 15x15 local matrix pattern (visual QR badge, zero external request)
-  const size = 15;
-  const cells: boolean[] = [];
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      const inFinder =
-        (r < 4 && c < 4) || (r < 4 && c >= size - 4) || (r >= size - 4 && c < 4);
-      if (inFinder) {
-        const border =
-          r === 0 ||
-          r === 3 ||
-          c === 0 ||
-          c === 3 ||
-          r === size - 1 ||
-          r === size - 4 ||
-          c === size - 1 ||
-          c === size - 4 ||
-          ((r === 1 || r === 2) && (c === 1 || c === 2)) ||
-          ((r === 1 || r === 2) && (c === size - 3 || c === size - 2)) ||
-          ((r === size - 3 || r === size - 2) && (c === 1 || c === 2));
-        cells.push(border);
-      } else {
-        const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
-        cells.push(bit === 1);
-      }
-    }
+function RealQrCode({ value }: { value: string }) {
+  const [dataUri, setDataUri] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toString(value, { type: 'svg', margin: 1, width: 112 })
+      .then((svg) => {
+        if (active) {
+          setDataUri(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [value]);
+
+  if (!dataUri) {
+    return (
+      <div
+        aria-label="Generating QR code"
+        className="w-24 h-24 rounded-lg bg-white/90 shrink-0"
+      />
+    );
   }
   return (
-    <svg
-      width="96"
-      height="96"
-      viewBox={`0 0 ${size} ${size}`}
-      aria-label="QR code for published portfolio"
-      className="rounded-lg bg-white p-1.5"
-    >
-      {cells.map((on, idx) =>
-        on ? (
-          <rect
-            key={idx}
-            x={idx % size}
-            y={Math.floor(idx / size)}
-            width="1"
-            height="1"
-            fill="#07080B"
-          />
-        ) : null,
-      )}
-    </svg>
+    <img
+      src={dataUri}
+      width={96}
+      height={96}
+      alt="QR code for published portfolio"
+      className="rounded-lg bg-white p-1 shrink-0"
+    />
   );
 }
 
@@ -1311,7 +1292,7 @@ export function EditorPage({
             </div>
             <h2 className="text-xl font-semibold tracking-tight">Your portfolio is live.</h2>
             <div className="flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <DeterministicQrSvg value={publishSuccess.url} />
+              <RealQrCode value={publishSuccess.url} />
               <div className="min-w-0 flex-1 space-y-2 text-xs">
                 <div className="font-mono-data text-[var(--text)] break-all">
                   {publishSuccess.url}
@@ -1338,6 +1319,13 @@ export function EditorPage({
                   >
                     <Copy className="w-3 h-3" /> Copy 3D link
                   </button>
+                  <a
+                    href="/api/career-profile/export/pdf"
+                    download="resume-ats.pdf"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] text-[11px] hover:border-[var(--signal)]"
+                  >
+                    <Download className="w-3 h-3 text-[var(--signal)]" /> ATS PDF
+                  </a>
                 </div>
               </div>
             </div>

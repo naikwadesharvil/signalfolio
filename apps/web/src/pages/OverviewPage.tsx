@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, ExternalLink, FileUp, Sparkles } from 'lucide-react';
-import { EmptyState, ErrorState, Skeleton } from '@signalfolio/ui';
+import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, ExternalLink, Sparkles } from 'lucide-react';
+import { ErrorState, Skeleton } from '@signalfolio/ui';
 import { HealthScorePanel } from '../components/HealthScorePanel.js';
+import { ResumeDropZone } from '../components/ResumeDropZone.js';
 import type { NavDestination, OverviewPayload } from '../types.js';
 
 interface OverviewPageProps {
@@ -12,6 +13,8 @@ interface OverviewPageProps {
   onNavigate: (dest: NavDestination) => void;
   onNewPortfolio: () => void;
   onOpenEditor: (portfolioId: string) => void;
+  onQuickFileUpload?: (file: File) => void;
+  onQuickTextSubmit?: (text: string) => void;
 }
 
 export function OverviewPage({
@@ -22,6 +25,8 @@ export function OverviewPage({
   onNavigate,
   onNewPortfolio,
   onOpenEditor,
+  onQuickFileUpload,
+  onQuickTextSubmit,
 }: OverviewPageProps) {
   const [selectedHealthPortfolioId, setSelectedHealthPortfolioId] = useState<string>('');
   const activeHealthPortfolio =
@@ -99,21 +104,35 @@ export function OverviewPage({
       </section>
 
       {isProfileEmpty ? (
-        <EmptyState
-          icon={<FileUp className="w-5 h-5" />}
-          title="Drop your resume or start from your Career Profile"
-          description="Nothing is live yet. Add your projects, experience, and skills once — then preview your 3D portfolio and Recruiter mode."
-          action={
+        <div className="hairline-card rounded-2xl p-6 sm:p-8 space-y-5">
+          <div>
+            <p className="font-mono-data text-[10px] uppercase tracking-wider text-[var(--signal)]">
+              Quick Start
+            </p>
+            <h2 className="text-lg font-semibold mt-1">
+              Drop your resume to build your Career Profile &amp; 3D portfolio
+            </h2>
+            <p className="text-xs text-[var(--text-muted)] mt-1">
+              Upload a PDF or DOCX (or paste text) — we extract everything locally, let you review every field, then auto-build your 3D portfolio.
+            </p>
+          </div>
+          {onQuickFileUpload && (
+            <ResumeDropZone
+              onFileSelected={onQuickFileUpload}
+              onTextSubmitted={onQuickTextSubmit}
+            />
+          )}
+          <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
+            <span className="text-[var(--text-muted)]">Prefer typing everything yourself?</span>
             <button
               type="button"
               onClick={() => onNavigate('career-profile')}
-              className="px-4 py-2 rounded-lg text-sm font-semibold"
-              style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+              className="text-[var(--signal)] hover:underline font-medium"
             >
-              Open Career Profile studio
+              Or start manually in Career Profile →
             </button>
-          }
-        />
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left 2/3: Portfolios + Completeness gaps */}

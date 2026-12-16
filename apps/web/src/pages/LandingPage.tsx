@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Box,
   Check,
   ChevronDown,
   Clock,

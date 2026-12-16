@@ -188,11 +188,12 @@ export function ConstellationScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.75} />
-      <hemisphereLight args={['#A6BCFF', '#121826', 1.25]} />
-      <directionalLight position={[6, 8, 6]} intensity={2.0} color="#FFFFFF" />
-      <pointLight position={[5, 6, 5]} intensity={2.2} color={palette.accent} />
-      <pointLight position={[-5, -4, -4]} intensity={1.5} color={palette.secondary} />
+      <fog attach="fog" args={[palette.bg, 7.5, 16]} />
+      <ambientLight intensity={0.85} />
+      <hemisphereLight args={['#B8CCFF', '#121826', 1.35]} />
+      <directionalLight position={[6, 8, 6]} intensity={2.2} color="#FFFFFF" />
+      <pointLight position={[5, 6, 5]} intensity={2.5} color={palette.accent} />
+      <pointLight position={[-5, -4, -4]} intensity={1.7} color={palette.secondary} />
 
       <CameraRig cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
       <InstancedStarfield
@@ -202,16 +203,30 @@ export function ConstellationScene({
       />
 
       <group ref={groupRef}>
-        {/* Subtle equatorial orbital guide ring */}
+        {/* Equatorial & meridian orbital guide rings + central origin core */}
         <mesh rotation={[Math.PI / 2.25, 0.12, 0]}>
-          <torusGeometry args={[2.55, 0.008, 8, 96]} />
-          <meshBasicMaterial color={palette.secondary} transparent opacity={0.18} />
+          <torusGeometry args={[2.58, 0.011, 8, 96]} />
+          <meshBasicMaterial color={palette.secondary} transparent opacity={0.3} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 3.1, 0.45, 0.3]}>
+          <torusGeometry args={[2.3, 0.008, 8, 96]} />
+          <meshBasicMaterial color={palette.accent} transparent opacity={0.2} />
+        </mesh>
+        <mesh>
+          <octahedronGeometry args={[0.18, 0]} />
+          <meshStandardMaterial
+            color={palette.obsidian}
+            emissive={palette.accent}
+            emissiveIntensity={0.6}
+            roughness={0.25}
+            metalness={0.5}
+          />
         </mesh>
 
         {/* Base connection filaments */}
         {layout.edges.length > 0 && (
           <lineSegments geometry={lineGeometry}>
-            <lineBasicMaterial color={palette.secondary} transparent opacity={0.34} />
+            <lineBasicMaterial color={palette.secondary} transparent opacity={0.46} />
           </lineSegments>
         )}
 
@@ -275,19 +290,27 @@ export function ConstellationScene({
                 <octahedronGeometry args={[1, 0]} />
                 <meshStandardMaterial
                   color={palette.obsidian}
-                  emissive={lit ? palette.accent : '#131B2E'}
-                  emissiveIntensity={lit ? 0.55 : 0.42}
-                  roughness={0.4}
-                  metalness={0.28}
+                  emissive={lit ? palette.accent : '#1B2845'}
+                  emissiveIntensity={lit ? 0.72 : 0.52}
+                  roughness={0.35}
+                  metalness={0.34}
                 />
               </mesh>
-              <mesh scale={1.03}>
+              <mesh>
+                <sphereGeometry args={[0.24, 8, 8]} />
+                <meshBasicMaterial
+                  color={lit ? palette.accent : palette.secondary}
+                  transparent
+                  opacity={lit ? 0.9 : 0.5}
+                />
+              </mesh>
+              <mesh scale={1.04}>
                 <octahedronGeometry args={[1, 0]} />
                 <meshBasicMaterial
                   wireframe
                   color={lit ? palette.accent : palette.secondary}
                   transparent
-                  opacity={lit ? 0.9 : 0.45}
+                  opacity={lit ? 0.95 : 0.62}
                 />
               </mesh>
             </group>

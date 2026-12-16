@@ -63,7 +63,7 @@ export function PathScene({
   const tubeGeometry = useMemo(() => {
     const vectors = layout.waypoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
     const curve = new THREE.CatmullRomCurve3(vectors);
-    return new THREE.TubeGeometry(curve, 48, 0.045, 8, false);
+    return new THREE.TubeGeometry(curve, 48, 0.056, 8, false);
   }, [layout.waypoints]);
 
   useEffect(() => {
@@ -109,29 +109,30 @@ export function PathScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.75} />
-      <hemisphereLight args={['#A6BCFF', '#141B29', 1.3]} />
-      <directionalLight position={[5, 9, 6]} intensity={2.0} color="#FFFFFF" />
-      <pointLight position={[4, 6, 5]} intensity={2.2} color={palette.accent} />
-      <pointLight position={[-4, -3, -4]} intensity={1.4} color={palette.secondary} />
+      <fog attach="fog" args={[palette.bg, 8.0, 17]} />
+      <ambientLight intensity={0.85} />
+      <hemisphereLight args={['#B8CCFF', '#141B29', 1.4]} />
+      <directionalLight position={[5, 9, 6]} intensity={2.2} color="#FFFFFF" />
+      <pointLight position={[4, 6, 5]} intensity={2.5} color={palette.accent} />
+      <pointLight position={[-4, -3, -4]} intensity={1.7} color={palette.secondary} />
 
       <PathCamera cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
 
       <instancedMesh ref={starRef} args={[undefined, undefined, starCount]}>
         <tetrahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial color={palette.secondary} transparent opacity={0.38} />
+        <meshBasicMaterial color={palette.secondary} transparent opacity={0.44} />
       </instancedMesh>
 
-      <gridHelper args={[12, 16, palette.secondary, '#161B26']} position={[0, -0.75, 0]} />
+      <gridHelper args={[12, 16, palette.secondary, '#212B40']} position={[0, -0.75, 0]} />
 
       <group ref={groupRef}>
         <mesh geometry={tubeGeometry}>
           <meshStandardMaterial
             color={palette.secondary}
             emissive={palette.secondary}
-            emissiveIntensity={0.6}
-            roughness={0.3}
-            metalness={0.35}
+            emissiveIntensity={0.82}
+            roughness={0.25}
+            metalness={0.42}
           />
         </mesh>
 
@@ -164,7 +165,11 @@ export function PathScene({
               </mesh>
               <mesh position={[0, lm.height / 2, 0]} scale={lit ? 1.2 : 1.02}>
                 <cylinderGeometry args={[0.15, 0.22, lm.height, 8]} />
-                <meshBasicMaterial wireframe color={color} transparent opacity={lit ? 0.75 : 0.32} />
+                <meshBasicMaterial wireframe color={color} transparent opacity={lit ? 0.85 : 0.48} />
+              </mesh>
+              <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.32, 20]} />
+                <meshBasicMaterial color={color} transparent opacity={lit ? 0.36 : 0.16} />
               </mesh>
               <mesh position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}>
                 <torusGeometry args={[0.25, 0.015, 8, 24]} />

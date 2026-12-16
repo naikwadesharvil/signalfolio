@@ -1,0 +1,19 @@
+LILA BENNETT
+Staff Platform & Release Engineer
+lila.bennett@example.invalid | +1 617-555-0133 | github.com/lila-b-synth
+
+Platform engineer automating deterministic builds, release promotion, and containerized edge tests across 40+ services.
+
+Release Infrastructure Lead, Harbor Ops Group (2022 – Present)
+- Built ephemeral preview worker environments cutting integration feedback loops from 28 minutes to 4 minutes.
+- Enforced bundle-size and Lighthouse performance gates on every pull request.
+
+DevOps Engineer, Fenway Cloud Works (2019 – 2022)
+- Migrated deployment pipelines to idempotent infrastructure scripts with automatic rollback checks.
+
+ShipGate: Single-file release readiness checker validating bundles, migrations, and WCAG AA contrast.
+QueueProbe: Deterministic Playwright health smoke suite for static edge mirrors.
+
+B.S. Computer Science, Baystate Tech University (2015 – 2019)
+
+TypeScript, GitHub Actions, Docker, Node.js, Playwright, PostgreSQL, Linux

@@ -1,0 +1,18 @@
+AMARA OKAFOR
+Senior Product Operations & Data Systems Specialist
+Email: amara.okafor@example.invalid | Phone: +44 7700 900412 | LinkedIn: linkedin.com/in/amara-okafor-synth
+
+EXPERIENCE
+| Role | Organization | Dates | Highlights |
+| Lead Operations Analyst | Thames Fintech Ltd | 2022 – Present | Automated settlement reconciliations across 14 currencies, cutting manual hours by 60%. |
+| Data Operations Specialist | Meridian Clearing | 2019 – 2022 | Built SQL validation tables catching 99.4% of upstream schema drift before billing runs. |
+
+PROJECTS
+| Project | Outcome | Stack |
+| ReconTable | Open tabular CSV diff utility in TypeScript and DuckDB | TypeScript, DuckDB, Vitest |
+
+EDUCATION
+B.Sc. Management Information Systems, Midland Metropolitan University (2015 – 2019)
+
+SKILLS
+SQL, TypeScript, DuckDB, Python, Financial Reconciliation, Excel Modeling, Governance

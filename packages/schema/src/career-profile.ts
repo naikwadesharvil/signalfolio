@@ -26,7 +26,7 @@ export const ExperienceItemSchema = z.object({
   company: z.string().min(1).max(120),
   role: z.string().min(1).max(120),
   location: z.string().max(120).optional(),
-  startDate: z.string().min(1).max(40),
+  startDate: z.string().max(40).default(''),
   endDate: z.string().max(40).optional(),
   current: z.boolean().default(false),
   summary: z.string().max(800).optional(),

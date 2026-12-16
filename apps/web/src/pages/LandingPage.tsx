@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { SceneData } from '@signalfolio/scenes';
+import { ResumeDropZone } from '../components/ResumeDropZone.js';
 
 const LazyPortfolioStage = lazy(() =>
   import('@signalfolio/scenes').then((m) => ({ default: m.PortfolioStage })),
@@ -22,6 +23,8 @@ interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
   onDemoLogin: () => void;
   demoLoginEnabled?: boolean;
+  onQuickFileUpload?: (file: File) => void;
+  onQuickTextSubmit?: (text: string) => void;
 }
 
 const HERO_SCENE_DATA: SceneData = {
@@ -129,6 +132,8 @@ export function LandingPage({
   onOpenAuth,
   onDemoLogin,
   demoLoginEnabled = true,
+  onQuickFileUpload,
+  onQuickTextSubmit,
 }: LandingPageProps) {
   const [scrolled, setScrolled] = useState(false);
   const [heroMode, setHeroMode] = useState<'3d' | 'recruiter'>('3d');
@@ -247,6 +252,17 @@ export function LandingPage({
                 </button>
               )}
             </div>
+
+            {onQuickFileUpload && (
+              <div className="pt-1">
+                <ResumeDropZone
+                  compact
+                  submitLabel="Start with pasted resume →"
+                  onFileSelected={onQuickFileUpload}
+                  onTextSubmitted={onQuickTextSubmit}
+                />
+              </div>
+            )}
           </div>
 
           {/* Right 7/12: 3D Constellation <-> Recruiter Mode Toggle */}

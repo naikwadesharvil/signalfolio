@@ -1,0 +1,20 @@
+KENJI MORITA
+Autonomous Robotics & Perception Researcher
+kenji.morita@example.invalid | github.com/kenji-morita-synth
+
+EDUCATION
+Ph.D. Autonomous Robotics, Kansai Synthetic Institute (2022 – 2026)
+M.S. Mechanical Engineering, Kansai Synthetic Institute (2020 – 2022)
+B.S. Computer Science, Osaka Technical Academy (2016 – 2020)
+
+EXPERIENCE
+Graduate Robotics Researcher, Kansai Autonomy Lab (2022 – 2026)
+- Built browser-based 3D kinematic path replay renderer running at 60 fps over 50Hz sensor logs.
+- Benchmarked C++ and WebAssembly point-cloud downsampling under strict memory budgets.
+
+PROJECTS
+PathReplay3D — Interactive procedural trajectory visualizer for robot pose streams.
+TinyVSLAM — Minimal educational visual odometry reference implementation in C++ and Python.
+
+SKILLS
+C++, Python, Three.js, WebAssembly, Robotics, Computer Vision, Linux

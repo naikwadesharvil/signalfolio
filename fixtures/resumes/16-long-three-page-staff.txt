@@ -1,0 +1,41 @@
+DR. MARCUS CHEN-OKAFOR
+Principal Distributed Systems Architect
+marcus.chen@example.invalid | +1 (415) 555-0177 | San Francisco, CA | github.com/marcus-co-synth | linkedin.com/in/marcus-co-synth
+
+SUMMARY
+Principal systems architect with 12 years scaling event-driven storage engines, consensus protocols, and zero-trust developer platforms.
+Marcus Chen-Okafor · Page 1 of 3 · Confidential
+
+EXPERIENCE
+Principal Systems Architect, Cobalt Stream Inc. (2022 – Present)
+- Architected partitioned log replication engine sustaining 1.2M writes/sec across 3 availability zones with deterministic failover.
+- Reduced tail p99 recovery latency after broker restarts from 18 seconds to 950 milliseconds.
+- Authored cross-team RFCs for strict schema evolution and tenant isolation policies.
+- Mentored 14 staff and senior engineers across storage, control plane, and SRE squads.
+
+Staff Distributed Systems Engineer, Redrock Cloud (2019 – 2022)
+- Led storage compaction overhaul in Rust and C++, reclaiming 34% NVMe SSD capacity fleet-wide.
+- Designed automated chaos-testing harness catching 9 split-brain state transitions before production rollouts.
+- Implemented per-tenant rate limiters protecting control plane throughput during regional bursts.
+Marcus Chen-Okafor · Page 2 of 3 · Confidential
+
+Senior Software Engineer, Northstar Databases (2016 – 2019)
+- Built SQL wire-protocol connection pooler in Go handling 45,000 concurrent tenant connections cleanly.
+- Cut query planner memory allocations by 41% on multi-join analytical workloads.
+
+Software Engineer, Bayview Telemetry (2014 – 2016)
+- Shipped time-series ingestion daemon with snappy compression and zero-copy framing.
+
+PROJECTS
+RaftInspector — Deterministic consensus log visualizer for distributed systems courses (1,400 GitHub stars).
+SnapQuota — Token-bucket quota enforcement middleware with PostgreSQL backing store.
+WALBench — Reproducible write-ahead-log benchmark harness for NVMe virtualized volumes.
+SchemaDiff — Structural AST migration analyzer detecting backward-incompatible column drops.
+Marcus Chen-Okafor · Page 3 of 3 · Confidential
+
+EDUCATION
+Ph.D. Distributed Computing, Pacific Coast University (2010 – 2014)
+B.S. Electrical Engineering & CS, Valley Technical Institute (2006 – 2010)
+
+SKILLS
+Rust, Go, C++, TypeScript, PostgreSQL, Consensus Protocols, Linux, Storage Engines, OpenTelemetry

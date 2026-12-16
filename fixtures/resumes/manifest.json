@@ -1,0 +1,29 @@
+{
+  "fixtures": [
+    { "file": "01-fullstack-senior.txt", "name": "JORDAN VANCE", "email": "jordan.vance@example.invalid", "hasGithub": true, "hasLinkedin": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 6, "role": "developer" },
+    { "file": "02-student-cs.txt", "name": "PRIYA NARAYANAN", "email": "priya.narayanan@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 2, "minEducation": 1, "minSkills": 6, "role": "student" },
+    { "file": "03-product-designer.txt", "name": "MATEO DELGADO", "email": "mateo.delgado@example.invalid", "phone": "+1 (555) 014-2890", "minExperience": 2, "minProjects": 2, "minEducation": 1, "minSkills": 5, "role": "designer" },
+    { "file": "04-systems-sre.txt", "name": "HANNAH LINDQVIST", "email": "hannah.lindqvist@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 2, "minEducation": 1, "minSkills": 6, "role": "developer" },
+    { "file": "05-frontend-twocol.txt", "name": "DEVON BROOKS", "email": "devon.brooks@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 6, "role": "developer" },
+    { "file": "06-ml-engineer.txt", "name": "LINNEA SATO", "email": "linnea.sato@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 6, "role": "developer" },
+    { "file": "07-data-analytics.txt", "name": "KWAME MENSAH", "email": "kwame.mensah@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "08-ux-researcher.txt", "name": "CLARA MOREAU", "email": "clara.moreau@example.invalid", "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "designer" },
+    { "file": "09-security-engineer.txt", "name": "RAVI KRISHNAN", "email": "ravi.krishnan@example.invalid", "hasGithub": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "10-career-switcher.txt", "name": "AVERY KIM", "email": "avery.kim@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 2, "minEducation": 2, "minSkills": 6, "role": "career_changer" },
+    { "file": "11-sidebar-left-rail.txt", "name": "NOAH VANDERBILT", "email": "noah.vanderbilt@example.invalid", "phone": "+1 206-555-0194", "hasGithub": true, "hasLinkedin": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 6, "role": "developer" },
+    { "file": "12-table-grid-resume.txt", "name": "AMARA OKAFOR", "email": "amara.okafor@example.invalid", "phone": "+44 7700 900412", "hasLinkedin": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "13-designer-icons-bullets.txt", "name": "ZOE TAKAHASHI", "email": "zoe.takahashi@example.invalid", "minExperience": 2, "minProjects": 2, "minEducation": 1, "minSkills": 5, "role": "designer" },
+    { "file": "14-student-minimal-exp.txt", "name": "SAMIR PATEL", "email": "samir.patel@example.invalid", "hasGithub": true, "minExperience": 0, "minProjects": 2, "minEducation": 1, "minSkills": 5, "role": "student" },
+    { "file": "15-career-changer-nurse-to-eng.txt", "name": "ELENA ALVAREZ", "email": "elena.alvarez@example.invalid", "phone": "+1 (312) 555-0148", "hasGithub": true, "minExperience": 1, "minProjects": 2, "minEducation": 2, "minSkills": 5, "role": "career_changer" },
+    { "file": "16-long-three-page-staff.txt", "name": "DR. MARCUS CHEN-OKAFOR", "email": "marcus.chen@example.invalid", "phone": "+1 (415) 555-0177", "hasGithub": true, "hasLinkedin": true, "minExperience": 4, "minProjects": 4, "minEducation": 2, "minSkills": 7, "role": "developer" },
+    { "file": "17-non-english-spanish-accents.txt", "name": "José Ángel García-Márquez", "email": "jose.garcia@example.invalid", "phone": "+34 600 000 111", "hasGithub": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "18-non-english-cjk-nordic.txt", "name": "Søren Østergaard", "email": "soren.ostergaard@example.invalid", "phone": "+45 20 12 34 56", "hasGithub": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "19-headingless-minimalist.txt", "name": "LILA BENNETT", "email": "lila.bennett@example.invalid", "phone": "+1 617-555-0133", "hasGithub": true, "minExperience": 2, "minProjects": 2, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "20-docx-plain-export.txt", "name": "NORA HENDRICKS", "email": "nora.hendricks@example.invalid", "hasLinkedin": true, "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "21-embedded-urls-handles.txt", "name": "TARIQ HADDAD", "email": "tariq.haddad@example.invalid", "hasGithub": true, "hasLinkedin": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "22-freelance-consultant.txt", "name": "MAYA KORHONEN", "email": "maya.korhonen@example.invalid", "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
+    { "file": "23-hardware-robotics-phd.txt", "name": "KENJI MORITA", "email": "kenji.morita@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 2, "minEducation": 3, "minSkills": 5, "role": "developer" },
+    { "file": "24-prompt-injection-tricky.txt", "name": "DAVID OSEI", "email": "david.osei@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 4, "injectionFlagged": true, "role": "developer" },
+    { "file": "25-sparse-missing-fields.txt", "name": "ALEXANDRA MERCER", "email": "", "minExperience": 1, "minProjects": 0, "minEducation": 0, "minSkills": 3, "expectLowConfidence": true }
+  ]
+}

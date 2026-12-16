@@ -56,6 +56,8 @@ function WorkspaceApp() {
   );
   const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [pendingResumeFile, setPendingResumeFile] = useState<File | null>(null);
+  const [pendingResumeText, setPendingResumeText] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
@@ -300,6 +302,23 @@ function WorkspaceApp() {
     [me?.user?.role, navigateTo],
   );
 
+  // Resume wizard across page refresh / tab reopen or handoff after sign-in
+  useEffect(() => {
+    if (!me?.user || me.user.status !== 'active') return;
+    if (pathname.startsWith('/admin')) return;
+    if (pendingResumeFile || pendingResumeText) {
+      setActiveNav('import');
+      return;
+    }
+    try {
+      if (localStorage.getItem('sf_resume_wizard_checkpoint_v1')) {
+        setActiveNav('import');
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, [me?.user, pathname, pendingResumeFile, pendingResumeText]);
+
   if (authLoading) {
     return (
       <div
@@ -331,6 +350,28 @@ function WorkspaceApp() {
           }}
           onDemoLogin={() => void handleDemoLogin()}
           demoLoginEnabled={me?.capabilities.demoLoginEnabled ?? true}
+          onQuickFileUpload={(file) => {
+            setPendingResumeFile(file);
+            setPendingResumeText(null);
+            setAuthInitialMode('register');
+            setAuthModalOpen(true);
+            pushToast({
+              title: `Ready to import "${file.name}"`,
+              description: 'Create a free account (or pick Demo) to continue.',
+              tone: 'info',
+            });
+          }}
+          onQuickTextSubmit={(text) => {
+            setPendingResumeText(text);
+            setPendingResumeFile(null);
+            setAuthInitialMode('register');
+            setAuthModalOpen(true);
+            pushToast({
+              title: 'Resume text staged',
+              description: 'Create a free account (or pick Demo) to parse and build.',
+              tone: 'info',
+            });
+          }}
         />
         <AuthModal
           open={authModalOpen}
@@ -360,7 +401,7 @@ function WorkspaceApp() {
         aiKind={aiBadge.kind}
         onNavigate={navigateTo}
         onOpenCommandPalette={() => setPaletteOpen(true)}
-        onNewPortfolio={() => navigateTo('portfolios')}
+        onNewPortfolio={() => navigateTo('import')}
         onLogout={handleLogout}
       >
         <AnimatePresence mode="wait">
@@ -395,8 +436,18 @@ function WorkspaceApp() {
                     error={overviewError}
                     onRetry={loadOverview}
                     onNavigate={setActiveNav}
-                    onNewPortfolio={() => setActiveNav('portfolios')}
+                    onNewPortfolio={() => navigateTo('import')}
                     onOpenEditor={(id) => setEditingPortfolioId(id)}
+                    onQuickFileUpload={(file) => {
+                      setPendingResumeFile(file);
+                      setPendingResumeText(null);
+                      navigateTo('import');
+                    }}
+                    onQuickTextSubmit={(text) => {
+                      setPendingResumeText(text);
+                      setPendingResumeFile(null);
+                      navigateTo('import');
+                    }}
                   />
                 )}
                 {activeNav === 'portfolios' && (
@@ -412,9 +463,19 @@ function WorkspaceApp() {
                 )}
                 {activeNav === 'import' && (
                   <ImportPage
+                    pendingFile={pendingResumeFile}
+                    pendingText={pendingResumeText}
+                    onConsumedPending={() => {
+                      setPendingResumeFile(null);
+                      setPendingResumeText(null);
+                    }}
                     onConfirmed={() => {
                       void loadOverview();
                       setActiveNav('career-profile');
+                    }}
+                    onPortfolioBuilt={(portfolioId) => {
+                      void loadOverview();
+                      setEditingPortfolioId(portfolioId);
                     }}
                     onGoManual={() => setActiveNav('career-profile')}
                   />

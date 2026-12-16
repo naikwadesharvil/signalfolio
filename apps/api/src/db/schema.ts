@@ -94,12 +94,16 @@ export const sourceDocuments = pgTable('source_documents', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   storagePath: text('storage_path').notNull(),
+  filename: text('filename').default('').notNull(),
   kind: text('kind').notNull(),
   sha256: text('sha256').notNull(),
   status: text('status').notNull(),
+  stage: text('stage').default('review').notNull(),
+  progressPct: integer('progress_pct').default(100).notNull(),
   parseResult: jsonb('parse_result').$type<Record<string, unknown> | null>(),
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const integrations = pgTable('integrations', {

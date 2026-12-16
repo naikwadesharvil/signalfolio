@@ -18,6 +18,8 @@ import type { AuthUser, NavDestination } from '../types.js';
 interface AppShellProps {
   user: AuthUser;
   activeNav: NavDestination;
+  aiLabel?: string;
+  aiKind?: 'mock' | 'ollama' | 'hosted';
   onNavigate: (dest: NavDestination) => void;
   onOpenCommandPalette: () => void;
   onNewPortfolio: () => void;
@@ -51,6 +53,8 @@ const NAV_ITEMS: Array<{
 export function AppShell({
   user,
   activeNav,
+  aiLabel,
+  aiKind = 'mock',
   onNavigate,
   onOpenCommandPalette,
   onNewPortfolio,
@@ -209,6 +213,25 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {aiLabel && (
+              <span
+                data-testid="active-ai-badge"
+                className={`hidden sm:inline-flex items-center gap-1.5 font-mono-data text-[10px] px-2.5 py-1 rounded-full border ${
+                  aiKind === 'ollama'
+                    ? 'border-[var(--ok)]/40 text-[var(--ok)] bg-[var(--surface-1)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] bg-[var(--surface-1)]'
+                }`}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{
+                    backgroundColor:
+                      aiKind === 'ollama' ? 'var(--ok)' : 'var(--text-muted)',
+                  }}
+                />
+                {aiLabel}
+              </span>
+            )}
             <button
               type="button"
               onClick={onOpenCommandPalette}

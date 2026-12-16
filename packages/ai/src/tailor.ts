@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { CareerProfileDoc } from '@signalfolio/schema';
 import { getActiveProviderStatus, type AiProvider, type AiUsage } from './provider.js';
 
@@ -120,33 +121,126 @@ export async function tailorProfileForJob(
     ]),
   ).slice(0, 12);
 
-  // Log token accounting through active provider without inventing items
-  const resp = await provider.generateText(
-    'Select and reorder existing item IDs only.',
-    `${jobTitle} ${company} ${jdTokens.slice(0, 40).join(' ')}`,
+  const defaultProjectIds = sortedProjects.map((p) => p.id);
+  const defaultExpIds = sortedExp.map((e) => e.id);
+  const defaultSkillIds = sortedSkills.map((s) => s.id);
+
+  let chosenProjectIds = defaultProjectIds;
+  let chosenExpIds = defaultExpIds;
+  let chosenSkillIds = defaultSkillIds;
+  let finalKeywords = matchedKeywords;
+
+  const TailorSchema = z.object({
+    projectIds: z.array(z.string()).default([]),
+    experienceIds: z.array(z.string()).default([]),
+    skillIds: z.array(z.string()).default([]),
+    matchedKeywords: z.array(z.string()).default([]),
+  });
+
+  const { data: aiSelection, usage } = await provider.generateStructured(
+    [
+      'Rank EXISTING item IDs by relevance to the target job description. Never invent new IDs, projects, or roles.',
+      'Return ONLY valid JSON: {"projectIds": string[], "experienceIds": string[], "skillIds": string[], "matchedKeywords": string[]}.',
+    ].join(' '),
+    JSON.stringify({
+      jobTitle,
+      company,
+      jobDescription: jobDescription.slice(0, 2000),
+      projects: profile.projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        tagline: p.tagline,
+        techStack: p.techStack,
+      })),
+      experience: profile.experience.map((e) => ({
+        id: e.id,
+        role: e.role,
+        company: e.company,
+      })),
+      skills: profile.skills.map((s) => ({ id: s.id, name: s.name })),
+    }),
+    TailorSchema,
+    () => ({
+      projectIds: defaultProjectIds,
+      experienceIds: defaultExpIds,
+      skillIds: defaultSkillIds,
+      matchedKeywords,
+    }),
   );
+
+  // Strictly keep only valid existing IDs and append any remaining existing items so zero data is fabricated or dropped
+  const validProjSet = new Set(profile.projects.map((p) => p.id));
+  const aiProjClean = Array.from(
+    new Set((aiSelection.projectIds ?? []).filter((id) => validProjSet.has(id))),
+  );
+  if (aiProjClean.length > 0) {
+    chosenProjectIds = [
+      ...aiProjClean,
+      ...defaultProjectIds.filter((id) => !aiProjClean.includes(id)),
+    ];
+  }
+
+  const validExpSet = new Set(profile.experience.map((e) => e.id));
+  const aiExpClean = Array.from(
+    new Set((aiSelection.experienceIds ?? []).filter((id) => validExpSet.has(id))),
+  );
+  if (aiExpClean.length > 0) {
+    chosenExpIds = [
+      ...aiExpClean,
+      ...defaultExpIds.filter((id) => !aiExpClean.includes(id)),
+    ];
+  }
+
+  const validSkillSet = new Set(profile.skills.map((s) => s.id));
+  const aiSkillClean = Array.from(
+    new Set((aiSelection.skillIds ?? []).filter((id) => validSkillSet.has(id))),
+  );
+  if (aiSkillClean.length > 0) {
+    chosenSkillIds = [
+      ...aiSkillClean,
+      ...defaultSkillIds.filter((id) => !aiSkillClean.includes(id)),
+    ];
+  }
+
+  const rawKeywords = aiSelection.matchedKeywords ?? [];
+  if (rawKeywords.length > 0) {
+    const profileLower = JSON.stringify(profile).toLowerCase();
+    const groundedKw = rawKeywords
+      .filter((kw) => kw.length >= 2 && profileLower.includes(kw.toLowerCase()))
+      .slice(0, 12);
+    if (groundedKw.length > 0) finalKeywords = groundedKw;
+  }
+
+  const projById = new Map(scoredProjects.map((p) => [p.id, p]));
+  const expById = new Map(scoredExp.map((e) => [e.id, e]));
 
   return {
     jobTitle,
     company,
-    matchedKeywords,
-    projectIds: sortedProjects.map((p) => p.id),
-    experienceIds: sortedExp.map((e) => e.id),
-    skillIds: sortedSkills.map((s) => s.id),
-    projectDiff: sortedProjects.map((p, idx) => ({
-      id: p.id,
-      name: p.name,
-      beforeRank: p.beforeRank,
-      afterRank: idx + 1,
-      matchedTerms: p.matchedTerms,
-    })),
-    experienceDiff: sortedExp.map((e, idx) => ({
-      id: e.id,
-      name: e.name,
-      beforeRank: e.beforeRank,
-      afterRank: idx + 1,
-      matchedTerms: e.matchedTerms,
-    })),
-    usage: resp.usage,
+    matchedKeywords: finalKeywords,
+    projectIds: chosenProjectIds,
+    experienceIds: chosenExpIds,
+    skillIds: chosenSkillIds,
+    projectDiff: chosenProjectIds.map((id, idx) => {
+      const p = projById.get(id)!;
+      return {
+        id: p.id,
+        name: p.name,
+        beforeRank: p.beforeRank,
+        afterRank: idx + 1,
+        matchedTerms: p.matchedTerms,
+      };
+    }),
+    experienceDiff: chosenExpIds.map((id, idx) => {
+      const e = expById.get(id)!;
+      return {
+        id: e.id,
+        name: e.name,
+        beforeRank: e.beforeRank,
+        afterRank: idx + 1,
+        matchedTerms: e.matchedTerms,
+      };
+    }),
+    usage,
   };
 }

@@ -64,6 +64,7 @@ export function ImportPage({ onConfirmed, onGoManual }: ImportPageProps) {
       const res = await fetch('/api/import/resume', {
         method: 'POST',
         credentials: 'include',
+        signal: AbortSignal.timeout(30000),
         body: form,
       });
 

@@ -90,7 +90,11 @@ export async function improveBullet(
   const corpus = `${before}\n${sourceContext}`;
 
   const { data, usage } = await provider.generateStructured(
-    'Rewrite the resume bullet using stronger active verbs. Strictly reuse only facts and numbers present in the supplied input. Never invent metrics.',
+    [
+      'Rewrite the single resume bullet using stronger active engineering/design verbs.',
+      'Strictly preserve ALL facts and numbers verbatim from the supplied input. Never invent percentages, counts, or claims.',
+      'Return ONLY valid JSON with exact keys: {"after": "rewritten bullet sentence", "sourceSpan": "short verbatim quote from input"}.',
+    ].join(' '),
     JSON.stringify({ bullet: before, sourceContext }),
     ImproveSchema,
     () => ({
@@ -99,17 +103,40 @@ export async function improveBullet(
     }),
   );
 
-  const grounding = verifyClaimGrounding(data.after, corpus);
+  let finalData = data;
+  let finalUsage = usage;
+  let grounding = verifyClaimGrounding(finalData.after, corpus);
+
+  // If LLM hallucinated a number on first attempt, retry once with strict grounding reminder
+  if (!grounding.supported && provider.kind === 'ollama') {
+    const retry = await provider.generateStructured(
+      `Your rewrite introduced numbers not present in the source (${grounding.ungroundedNumbers.join(', ')}). Rewrite again using ONLY numbers that appear in the input. Return JSON {"after": string, "sourceSpan": string}.`,
+      JSON.stringify({ bullet: before, sourceContext }),
+      ImproveSchema,
+      () => ({
+        after: deterministicImprove(before),
+        sourceSpan: before.trim().slice(0, 140),
+      }),
+    );
+    finalData = retry.data;
+    finalUsage = {
+      ...retry.usage,
+      inputTokens: usage.inputTokens + retry.usage.inputTokens,
+      outputTokens: usage.outputTokens + retry.usage.outputTokens,
+      latencyMs: (usage.latencyMs ?? 0) + (retry.usage.latencyMs ?? 0),
+    };
+    grounding = verifyClaimGrounding(finalData.after, corpus);
+  }
 
   return {
     before,
-    after: data.after,
-    sourceSpan: data.sourceSpan,
+    after: finalData.after,
+    sourceSpan: finalData.sourceSpan,
     status: grounding.supported ? 'supported' : 'unsupported',
     reason: grounding.supported
       ? 'All facts and metrics match the supplied source text.'
       : `Contains metrics not found in source: ${grounding.ungroundedNumbers.join(', ')}`,
-    usage,
+    usage: finalUsage,
   };
 }
 
@@ -148,7 +175,10 @@ export async function draftFromGapAnswers(
   });
 
   const { data, usage } = await provider.generateStructured(
-    'Draft a concise project tagline, description, and outcome strictly from the user answers. Do not invent facts.',
+    [
+      'Synthesize a concise project summary strictly from the 3 supplied user answers. Do NOT invent metrics, users, or claims.',
+      'Return ONLY valid JSON with exact keys: {"tagline": "one-line summary", "description": "2-sentence technical summary", "outcome": "measured outcome copied from answers"}.',
+    ].join(' '),
     JSON.stringify({ projectName, answers }),
     DraftSchema,
     () => ({
@@ -185,7 +215,10 @@ export async function draftRepoCaseStudy(
   });
 
   const { data, usage } = await provider.generateStructured(
-    'Draft a crisp engineering case study strictly grounded in the repository README and metadata.',
+    [
+      'Draft a crisp engineering case study strictly grounded in the repository metadata and notes. Never invent metrics.',
+      'Return ONLY valid JSON with exact keys: {"title": string, "summary": string, "highlights": string[]}.',
+    ].join(' '),
     JSON.stringify(repo),
     CaseStudySchema,
     () => ({
@@ -290,7 +323,10 @@ export async function critiquePortfolio(
       : 'Lead Recruiter mode with 1-sentence measurable outcomes and keep 3D scenes tuned to balanced density.';
 
   const { data, usage } = await provider.generateStructured(
-    'Provide a concise editorial portfolio critique grounded strictly in the supplied profile and portfolio structure.',
+    [
+      'Provide a concise editorial portfolio critique grounded strictly in the supplied projects, roles, and failing checks. Never invent facts.',
+      'Return ONLY valid JSON with exact keys: {"aiSummary": "1-2 sentence synthesis", "editorialTip": "1 concrete next improvement"}.',
+    ].join(' '),
     JSON.stringify({
       name: profile.basics.name,
       headline: profile.basics.headline,

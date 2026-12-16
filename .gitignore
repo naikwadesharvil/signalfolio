@@ -1,11 +1,25 @@
+# Dependencies
 node_modules/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Build & test outputs
 dist/
 dist-bundle/
 .turbo/
+coverage/
+
+# Local embedded database & uploads/storage
 .data/
-.env
-.env.local
-*.log
+uploads/
+storage/
+
+# Playwright reports, screenshots & logs
 playwright-report/
 test-results/
-coverage/
+screenshots/
+*.png
+*.log

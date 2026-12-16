@@ -1,0 +1,83 @@
+# SignalFolio
+
+An AI-assisted 3D developer and designer portfolio SaaS built on a single structured **Career Profile**. Every published portfolio serves an instant, accessible, zero-JS **Recruiter mode (2D)** alongside a lazy-loaded, procedural **3D Immersive mode** (`Constellation`, `Path`, and `Gallery`).
+
+See [docs/BLUEPRINT.md](docs/BLUEPRINT.md) for the product specification, architecture, and performance/security budgets, and [docs/reports/FINAL.md](docs/reports/FINAL.md) for the verified delivery checklist and measured metrics.
+
+---
+
+## Quick Start
+
+**Requirements:** Node.js `>= 22` and `pnpm >= 10`.
+
+```bash
+pnpm install && pnpm dev
+```
+
+On first run, the API initializes an embedded local **PGlite** (PostgreSQL in WebAssembly) database under `.data/pglite`, stores local file artifacts under `.data/storage`, and seeds the demo account plus sample portfolios automatically.
+
+> **Optional standalone 3D bundle build:** Run `pnpm build` once (or before running `pnpm check:budgets`) to emit `packages/scenes/dist-bundle/sf-scene.js` used by published subdomain routes.
+
+---
+
+## Local URLs & Demo Login
+
+| Surface | URL |
+| --- | --- |
+| **Web App (Landing & Studio)** | http://localhost:5173 |
+| **API Server & Health Check** | http://localhost:3001/api/health |
+| **Demo Portfolio (`Constellation` 3D)** | http://demo.localhost:5173 |
+| **Sample Portfolio (`Path` 3D)** | http://priya.localhost:5173 |
+| **Sample Portfolio (`Gallery` 3D)** | http://mateo.localhost:5173 |
+
+- **Demo Account:** Click **"Continue with Demo account"** in the Sign-in modal, or log in with:
+  - **Email:** `demo@signalfolio.local`
+  - **Password:** `DemoPass2026!`
+
+---
+
+## Key Capabilities
+
+- **Career Profile Studio & Revisions:** Single Zod-validated profile feeding every view, ATS resume, and 3D scene, with revision history and source provenance chips.
+- **Resume & GitHub Import:** Upload PDF/DOCX/TXT/JSON resumes with magic-byte checks, split-view span review prior to confirmation, scanned-PDF detection, raw upload purge after confirmation, and read-only GitHub import (graceful mock fallback when no token is configured).
+- **Recruiter Mode + 3 Procedural 3D Templates:** Pre-rendered static HTML Recruiter mode (`< 25 KB` gzipped, zero required JS) paired with `Constellation`, `Path`, and `Gallery` R3F scenes, semantic DOM mirrors, quality tiers, and FPS auto-downgrade.
+- **Evidence-Bound AI Studio:** Bullet improver, 3-question gap filler, repo-to-case-study drafter, portfolio critic, and Claims Ledger publish gate, supporting Mock (default), local Ollama (auto-detected if model available), and a disabled-without-key Hosted adapter with per-user quotas and cost logging.
+- **Job-Tailored Views & Privacy-Friendly Analytics:** Reorder existing facts for target roles without fabrication, generate password/expiry-protected share links, and view cookie-free daily visitor metrics.
+- **Health Score, Career Journal & Versioning:** Deterministic 7-check portfolio audit with 1-click fixes, 30-second monthly Career Journal prompts with promotion to profile, and snapshot field-by-field diffs with 1-click rollback.
+- **"Leave Any Time" Exports:** Always-free ATS PDF, OOXML `.docx`, JSON Resume 1.0, full static-site `.zip`, and full JSON account export/deletion.
+
+---
+
+## Project Structure
+
+```text
+.
+├── apps/
+│   ├── api/                 # Hono API, PGlite + Drizzle schema/seed, auth, AI/import/export routes
+│   └── web/                 # React + Vite + Tailwind + Framer Motion dashboard & editor SPA
+├── packages/
+│   ├── schema/              # Shared Zod contracts, JSON Resume mapper, portfolio diffing
+│   ├── renderer/            # Static HTML Recruiter & Immersive renderer, SEO, OG SVG, JSON-LD
+│   ├── scenes/              # Procedural R3F 3D scenes (Constellation, Path, Gallery) + hydration bundle
+│   ├── ai/                  # Provider adapters (Mock/Ollama/Hosted), parser, assist, health, tailoring
+│   ├── exporters/           # ATS PDF (Playwright), DOCX, and Static-Site ZIP builders
+│   └── ui/                  # Obsidian & Signal design tokens, CommandPalette, Toast, states
+├── fixtures/resumes/        # 10 synthetic resume fixtures (no real personal data)
+├── scripts/                 # Bundle-size gate check & Playwright Lighthouse/Axe/E2E suite
+└── docs/
+    ├── BLUEPRINT.md         # Product & technical source of truth
+    ├── adr/                 # Architecture Decision Records
+    └── reports/             # Phase reports (A0–A10, B1–B12) and FINAL.md
+```
+
+---
+
+## Verification & Quality Gates
+
+```bash
+pnpm typecheck      # Strict TypeScript check across all 9 workspace packages
+pnpm lint           # ESLint across TS/TSX and automation scripts
+pnpm test           # Vitest unit, schema, AI eval, exporter, and API isolation suites
+pnpm build          # Production builds for web, API, and standalone 3D bundle
+pnpm check:budgets  # Enforces initial web JS <= 200 KB gz, 3D chunk <= 500 KB gz, 0 model files
+```

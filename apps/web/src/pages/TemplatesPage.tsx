@@ -277,7 +277,7 @@ export function TemplatesPage({
       </div>
 
       {/* Template Picker Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {filteredTemplates.map((tpl) => {
           const active = selectedTemplate === tpl.key;
           return (
@@ -286,18 +286,18 @@ export function TemplatesPage({
               type="button"
               onClick={() => setSelectedTemplate(tpl.key)}
               data-testid={`template-card-${tpl.key}`}
-              className={`text-left hairline-card rounded-2xl p-5 space-y-3 transition-all ${
+              className={`min-w-0 text-left hairline-card rounded-2xl p-5 space-y-3 transition-all ${
                 active
                   ? 'border-[var(--signal)] bg-[var(--surface-2)] ring-1 ring-[var(--signal)]/30'
                   : 'hover:border-[var(--border-strong)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2">
-                  <Box className="w-4 h-4 text-[var(--signal)]" />
-                  <h2 className="text-base font-medium">{tpl.name}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 min-w-0">
+                  <Box className="w-4 h-4 text-[var(--signal)] shrink-0" />
+                  <h2 className="text-base font-medium truncate">{tpl.name}</h2>
                 </div>
-                <span className="font-mono-data text-[10px] px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
+                <span className="font-mono-data text-[10px] px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)] whitespace-nowrap shrink-0">
                   {tpl.intensity}
                 </span>
               </div>
@@ -310,9 +310,9 @@ export function TemplatesPage({
                   </li>
                 ))}
               </ul>
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-[11px] font-mono-data">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-[11px] font-mono-data">
                 <span className="text-[var(--cool)]">Best for: {tpl.audience}</span>
-                {active && <span className="text-[var(--signal)]">PREVIEWING</span>}
+                {active && <span className="text-[var(--signal)] shrink-0">PREVIEWING</span>}
               </div>
             </button>
           );

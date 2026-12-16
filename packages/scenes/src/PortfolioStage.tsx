@@ -362,10 +362,9 @@ export function PortfolioStage({
           left: '12px',
           right: '12px',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: '6px',
-          overflowX: 'auto',
-          paddingBottom: '2px',
         }}
       >
         {data.templateKey === 'path' &&

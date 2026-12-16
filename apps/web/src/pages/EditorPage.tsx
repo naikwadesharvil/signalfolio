@@ -774,16 +774,16 @@ export function EditorPage({
 
         {/* Right: Inspector (320px equivalent = 3 cols) */}
         <aside className="lg:col-span-3 hairline-card rounded-xl p-4 space-y-4">
-          <div className="grid grid-cols-6 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[10px] font-mono-data">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[10px] font-mono-data">
             {(['content', 'style', 'scene', 'seo', 'claims', 'health'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setInspectorTab(tab)}
-                className={`py-1 rounded-md capitalize ${
+                className={`py-1.5 px-1.5 rounded-md capitalize truncate ${
                   inspectorTab === tab
-                    ? 'bg-[var(--surface-1)] text-[var(--signal)]'
-                    : 'text-[var(--text-muted)]'
+                    ? 'bg-[var(--surface-1)] text-[var(--signal)] border border-[var(--border)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {tab}
@@ -851,7 +851,7 @@ export function EditorPage({
                       key={key}
                       type="button"
                       onClick={() => applyDocChange((prev) => ({ ...prev, palette: key }))}
-                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left ${
+                      className={`flex items-center gap-1.5 px-2 py-2 rounded-lg border text-left text-[11px] ${
                         doc.palette === key
                           ? 'border-[var(--signal)] bg-[var(--surface-2)]'
                           : 'border-[var(--border)]'
@@ -861,7 +861,7 @@ export function EditorPage({
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: swatch }}
                       />
-                      <span className="truncate">{label}</span>
+                      <span className="leading-tight">{label}</span>
                     </button>
                   ))}
                 </div>

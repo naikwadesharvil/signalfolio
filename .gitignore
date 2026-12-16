@@ -22,4 +22,6 @@ playwright-report/
 test-results/
 screenshots/
 *.png
+!docs/reports/polish/**
+!docs/reports/polish/**/*.png
 *.log

@@ -22,6 +22,7 @@ export default tseslint.config(
     languageOptions: {
       ecmaVersion: 2023,
       globals: {
+        ...globals.browser,
         ...globals.node,
       },
     },

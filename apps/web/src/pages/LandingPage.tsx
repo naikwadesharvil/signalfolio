@@ -191,9 +191,9 @@ export function LandingPage({ onOpenAuth, onDemoLogin }: LandingPageProps) {
       </header>
 
       {/* 1. Hero */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-16">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5 space-y-6 order-2 lg:order-1">
+          <div className="lg:col-span-5 space-y-6 order-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-1)] font-mono-data text-[11px] text-[var(--text-muted)]">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--signal)]" />
               <span>Evidence-bound 3D + Recruiter mode</span>
@@ -243,15 +243,23 @@ export function LandingPage({ onOpenAuth, onDemoLogin }: LandingPageProps) {
           </div>
 
           {/* Right 7/12: 3D Constellation <-> Recruiter Mode Toggle */}
-          <div className="lg:col-span-7 order-1 lg:order-2 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-mono-data text-[11px] text-[var(--text-muted)]">
-                LIVE THESIS DEMO · JORDAN VANCE
+          <div className="lg:col-span-7 order-2 space-y-3 relative">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-4 rounded-3xl opacity-35 blur-2xl"
+              style={{
+                background:
+                  'radial-gradient(circle at 60% 35%, rgba(198,242,78,0.16), rgba(124,156,255,0.12) 45%, transparent 72%)',
+              }}
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="font-mono-data text-[11px] text-[var(--text-muted)] truncate">
+                LIVE PORTFOLIO DEMO · JORDAN VANCE
               </span>
               <button
                 type="button"
                 onClick={() => setHeroMode((m) => (m === '3d' ? 'recruiter' : '3d'))}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-1)] text-xs font-mono-data hover:border-[var(--signal)] transition-colors"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-1)] text-xs font-mono-data whitespace-nowrap shrink-0 hover:border-[var(--signal)] transition-colors"
               >
                 <span
                   className="w-2 h-2 rounded-full"

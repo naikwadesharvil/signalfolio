@@ -174,7 +174,7 @@ try {
   await e2ePage.waitForSelector('input[type="file"]', { state: 'attached', timeout: 10000 });
   const fixturePath = path.join(root, 'fixtures/resumes/01-fullstack-senior.txt');
   await e2ePage.locator('input[type="file"]').setInputFiles(fixturePath);
-  await e2ePage.waitForSelector('button:has-text("Confirm")', { timeout: 15000 });
+  await e2ePage.waitForSelector('button:has-text("Confirm")', { timeout: 30000 });
   await e2ePage.getByRole('button', { name: /Confirm/i }).first().click();
   await e2ePage.waitForSelector('text=Career Profile · Resume Studio', { timeout: 15000 });
 

@@ -109,25 +109,29 @@ export function PathScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.45} />
-      <pointLight position={[4, 6, 5]} intensity={1.9} color={palette.accent} />
-      <pointLight position={[-4, -3, -4]} intensity={1.1} color={palette.secondary} />
+      <ambientLight intensity={0.75} />
+      <hemisphereLight args={['#A6BCFF', '#141B29', 1.3]} />
+      <directionalLight position={[5, 9, 6]} intensity={2.0} color="#FFFFFF" />
+      <pointLight position={[4, 6, 5]} intensity={2.2} color={palette.accent} />
+      <pointLight position={[-4, -3, -4]} intensity={1.4} color={palette.secondary} />
 
       <PathCamera cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
 
       <instancedMesh ref={starRef} args={[undefined, undefined, starCount]}>
         <tetrahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial color={palette.secondary} transparent opacity={0.35} />
+        <meshBasicMaterial color={palette.secondary} transparent opacity={0.38} />
       </instancedMesh>
+
+      <gridHelper args={[12, 16, palette.secondary, '#161B26']} position={[0, -0.75, 0]} />
 
       <group ref={groupRef}>
         <mesh geometry={tubeGeometry}>
           <meshStandardMaterial
             color={palette.secondary}
             emissive={palette.secondary}
-            emissiveIntensity={0.45}
+            emissiveIntensity={0.6}
             roughness={0.3}
-            metalness={0.6}
+            metalness={0.35}
           />
         </mesh>
 
@@ -149,14 +153,22 @@ export function PathScene({
               }}
             >
               <mesh position={[0, lm.height / 2, 0]} scale={lit ? 1.18 : 1}>
-                <cylinderGeometry args={[0.14, 0.2, lm.height, 8]} />
+                <cylinderGeometry args={[0.15, 0.22, lm.height, 8]} />
                 <meshStandardMaterial
                   color={palette.obsidian}
-                  emissive={lit ? color : '#000000'}
-                  emissiveIntensity={lit ? 0.5 : 0}
-                  roughness={0.35}
-                  metalness={0.75}
+                  emissive={lit ? color : '#141D30'}
+                  emissiveIntensity={lit ? 0.55 : 0.45}
+                  roughness={0.38}
+                  metalness={0.28}
                 />
+              </mesh>
+              <mesh position={[0, lm.height / 2, 0]} scale={lit ? 1.2 : 1.02}>
+                <cylinderGeometry args={[0.15, 0.22, lm.height, 8]} />
+                <meshBasicMaterial wireframe color={color} transparent opacity={lit ? 0.75 : 0.32} />
+              </mesh>
+              <mesh position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.25, 0.015, 8, 24]} />
+                <meshBasicMaterial color={color} transparent opacity={lit ? 0.95 : 0.55} />
               </mesh>
               <mesh position={[0, lm.height + 0.22, 0]} scale={lit ? 1.35 : 1}>
                 <octahedronGeometry args={[0.14, 0]} />

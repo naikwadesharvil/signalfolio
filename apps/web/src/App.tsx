@@ -279,6 +279,7 @@ function WorkspaceApp() {
       <AppShell
         user={me.user}
         activeNav={activeNav}
+        headerTitle={editingPortfolioId ? 'Portfolio Editor' : undefined}
         aiLabel={aiBadge.label}
         aiKind={aiBadge.kind}
         onNavigate={(dest) => {

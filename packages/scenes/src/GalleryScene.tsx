@@ -98,23 +98,25 @@ export function GalleryScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.4} />
-      <pointLight position={[0, 5, 4]} intensity={2.0} color={palette.accent} />
-      <pointLight position={[0, 3, -5]} intensity={1.2} color={palette.secondary} />
+      <ambientLight intensity={0.75} />
+      <hemisphereLight args={['#B0C4FF', '#121826', 1.3]} />
+      <directionalLight position={[0, 8, 5]} intensity={2.2} color="#FFFFFF" />
+      <pointLight position={[0, 5, 4]} intensity={2.2} color={palette.accent} />
+      <pointLight position={[0, 3, -5]} intensity={1.5} color={palette.secondary} />
 
       <GalleryCamera cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
 
       <instancedMesh ref={starRef} args={[undefined, undefined, starCount]}>
         <tetrahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial color={palette.secondary} transparent opacity={0.28} />
+        <meshBasicMaterial color={palette.secondary} transparent opacity={0.32} />
       </instancedMesh>
 
       {/* Architectural Obsidian Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.95, -0.8]}>
         <planeGeometry args={[14, 14]} />
-        <meshStandardMaterial color="#0A0C11" roughness={0.65} metalness={0.4} />
+        <meshStandardMaterial color="#0D111A" roughness={0.65} metalness={0.25} />
       </mesh>
-      <gridHelper args={[14, 18, palette.secondary, '#161B26']} position={[0, -0.94, -0.8]} />
+      <gridHelper args={[14, 18, palette.secondary, '#1A2233']} position={[0, -0.94, -0.8]} />
 
       {/* Framed Project Monolith Rooms */}
       {layout.frames.map((frame) => {
@@ -139,19 +141,48 @@ export function GalleryScene({
               <boxGeometry args={[frame.width, frame.height, 0.14]} />
               <meshStandardMaterial
                 color={palette.obsidian}
-                emissive={lit ? palette.accent : '#000000'}
-                emissiveIntensity={lit ? 0.3 : 0}
-                roughness={0.32}
-                metalness={0.78}
+                emissive={lit ? palette.accent : '#131C2E'}
+                emissiveIntensity={lit ? 0.35 : 0.45}
+                roughness={0.38}
+                metalness={0.28}
               />
             </mesh>
-            {/* Signal accent light bar at base */}
+            {/* Luminous recessed display glass panel */}
+            <mesh position={[0, 0.04, 0.08]} scale={lit ? 1.07 : 1}>
+              <boxGeometry args={[frame.width * 0.82, frame.height * 0.76, 0.02]} />
+              <meshStandardMaterial
+                color="#1E2940"
+                emissive={lit ? palette.accent : palette.secondary}
+                emissiveIntensity={lit ? 0.32 : 0.14}
+                roughness={0.25}
+                metalness={0.2}
+              />
+            </mesh>
+            {/* Crisp edge frame highlight */}
+            <mesh scale={lit ? 1.08 : 1.01}>
+              <boxGeometry args={[frame.width, frame.height, 0.15]} />
+              <meshBasicMaterial
+                wireframe
+                color={lit ? palette.accent : palette.secondary}
+                transparent
+                opacity={lit ? 0.85 : 0.4}
+              />
+            </mesh>
+            {/* Signal accent light bar at top & base plinth */}
+            <mesh position={[0, frame.height / 2 + 0.05, 0.04]}>
+              <boxGeometry args={[frame.width * 0.48, 0.03, 0.05]} />
+              <meshStandardMaterial
+                color={palette.accent}
+                emissive={palette.accent}
+                emissiveIntensity={lit ? 1.3 : 0.6}
+              />
+            </mesh>
             <mesh position={[0, -frame.height / 2 - 0.08, 0.05]}>
-              <boxGeometry args={[frame.width * 0.72, 0.05, 0.08]} />
+              <boxGeometry args={[frame.width * 0.78, 0.06, 0.14]} />
               <meshStandardMaterial
                 color={lit ? palette.accent : palette.secondary}
                 emissive={lit ? palette.accent : palette.secondary}
-                emissiveIntensity={lit ? 1.2 : 0.45}
+                emissiveIntensity={lit ? 1.2 : 0.5}
               />
             </mesh>
           </group>

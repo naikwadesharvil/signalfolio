@@ -188,9 +188,11 @@ export function ConstellationScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.45} />
-      <pointLight position={[5, 6, 5]} intensity={1.8} color={palette.accent} />
-      <pointLight position={[-5, -4, -4]} intensity={1.1} color={palette.secondary} />
+      <ambientLight intensity={0.75} />
+      <hemisphereLight args={['#A6BCFF', '#121826', 1.25]} />
+      <directionalLight position={[6, 8, 6]} intensity={2.0} color="#FFFFFF" />
+      <pointLight position={[5, 6, 5]} intensity={2.2} color={palette.accent} />
+      <pointLight position={[-5, -4, -4]} intensity={1.5} color={palette.secondary} />
 
       <CameraRig cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
       <InstancedStarfield
@@ -200,10 +202,16 @@ export function ConstellationScene({
       />
 
       <group ref={groupRef}>
+        {/* Subtle equatorial orbital guide ring */}
+        <mesh rotation={[Math.PI / 2.25, 0.12, 0]}>
+          <torusGeometry args={[2.55, 0.008, 8, 96]} />
+          <meshBasicMaterial color={palette.secondary} transparent opacity={0.18} />
+        </mesh>
+
         {/* Base connection filaments */}
         {layout.edges.length > 0 && (
           <lineSegments geometry={lineGeometry}>
-            <lineBasicMaterial color={palette.secondary} transparent opacity={0.22} />
+            <lineBasicMaterial color={palette.secondary} transparent opacity={0.34} />
           </lineSegments>
         )}
 
@@ -244,11 +252,11 @@ export function ConstellationScene({
           );
         })}
 
-        {/* Matte obsidian project polyhedra */}
+        {/* Matte obsidian project polyhedra with luminous wireframe bezels */}
         {layout.projects.map((proj) => {
           const lit = isLinkedToActive(proj.id, proj.linkedSkillIds);
           return (
-            <mesh
+            <group
               key={proj.id}
               position={proj.position}
               scale={lit ? proj.scale * 1.25 : proj.scale}
@@ -263,15 +271,26 @@ export function ConstellationScene({
                 onSelect(selectedId === proj.id ? null : proj.id);
               }}
             >
-              <octahedronGeometry args={[1, 0]} />
-              <meshStandardMaterial
-                color={palette.obsidian}
-                emissive={lit ? palette.accent : '#000000'}
-                emissiveIntensity={lit ? 0.45 : 0}
-                roughness={0.35}
-                metalness={0.78}
-              />
-            </mesh>
+              <mesh>
+                <octahedronGeometry args={[1, 0]} />
+                <meshStandardMaterial
+                  color={palette.obsidian}
+                  emissive={lit ? palette.accent : '#131B2E'}
+                  emissiveIntensity={lit ? 0.55 : 0.42}
+                  roughness={0.4}
+                  metalness={0.28}
+                />
+              </mesh>
+              <mesh scale={1.03}>
+                <octahedronGeometry args={[1, 0]} />
+                <meshBasicMaterial
+                  wireframe
+                  color={lit ? palette.accent : palette.secondary}
+                  transparent
+                  opacity={lit ? 0.9 : 0.45}
+                />
+              </mesh>
+            </group>
           );
         })}
       </group>

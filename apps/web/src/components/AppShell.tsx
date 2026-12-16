@@ -18,6 +18,7 @@ import type { AuthUser, NavDestination } from '../types.js';
 interface AppShellProps {
   user: AuthUser;
   activeNav: NavDestination;
+  headerTitle?: string;
   aiLabel?: string;
   aiKind?: 'mock' | 'ollama' | 'hosted';
   onNavigate: (dest: NavDestination) => void;
@@ -53,6 +54,7 @@ const NAV_ITEMS: Array<{
 export function AppShell({
   user,
   activeNav,
+  headerTitle,
   aiLabel,
   aiKind = 'mock',
   onNavigate,
@@ -202,11 +204,11 @@ export function AppShell({
         <header className="h-14 px-4 sm:px-6 border-b border-[var(--border)] flex items-center justify-between gap-4 bg-[var(--bg)]/80 sticky top-0 z-20">
           <div className="flex items-center gap-2 min-w-0">
             <span className="md:hidden h-2 w-2 rounded-full bg-[var(--signal)]" />
-            <span className="text-sm font-medium capitalize">
-              {NAV_ITEMS.find((i) => i.id === activeNav)?.label ?? 'Workspace'}
+            <span className="text-sm font-medium capitalize truncate">
+              {headerTitle ?? NAV_ITEMS.find((i) => i.id === activeNav)?.label ?? 'Workspace'}
             </span>
             {user.isDemo && (
-              <span className="font-mono-data text-[10px] px-2 py-0.5 rounded-full border border-[var(--signal)]/40 text-[var(--signal)]">
+              <span className="hidden lg:inline-flex font-mono-data text-[10px] px-2 py-0.5 rounded-full border border-[var(--signal)]/40 text-[var(--signal)] whitespace-nowrap shrink-0">
                 DEMO WORKSPACE
               </span>
             )}
@@ -238,7 +240,7 @@ export function AppShell({
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] hover:border-[var(--border-strong)] text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
             >
               <Command className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Command palette</span>
+              <span className="hidden lg:inline">Command palette</span>
               <kbd className="font-mono-data text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)]">
                 Ctrl+K
               </kbd>

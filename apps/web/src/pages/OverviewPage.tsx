@@ -130,48 +130,74 @@ export function OverviewPage({
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {data.portfolios.map((p) => (
-                  <div
-                    key={p.id}
-                    className="hairline-card rounded-xl p-4 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-sm truncate">{p.title}</span>
-                        <span
-                          className={`font-mono-data text-[10px] px-2 py-0.5 rounded-full border ${
-                            p.status === 'published'
-                              ? 'border-[var(--ok)]/40 text-[var(--ok)]'
-                              : 'border-[var(--border)] text-[var(--text-muted)]'
-                          }`}
+                {data.portfolios.map((p) => {
+                  const visibleSections = p.draftDoc.sections.filter((s) => s.visible).length;
+                  return (
+                    <div
+                      key={p.id}
+                      className="hairline-card rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-[var(--border-strong)] transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-base truncate">{p.title}</span>
+                          <span
+                            className={`font-mono-data text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${
+                              p.status === 'published'
+                                ? 'border-[var(--ok)]/40 text-[var(--ok)]'
+                                : 'border-[var(--warn)]/40 text-[var(--warn)]'
+                            }`}
+                          >
+                            {p.status === 'has_changes' ? 'DRAFT EDITS' : p.status.toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="font-mono-data text-xs text-[var(--text-muted)] truncate">
+                          http://{p.subdomain}.localhost:5173
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-mono-data text-[var(--text-muted)]">
+                          <span className="px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] capitalize">
+                            {p.draftDoc.templateKey} 3D
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)]">
+                            {visibleSections} sections
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] capitalize">
+                            {p.draftDoc.palette}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)] text-xs">
+                        <button
+                          type="button"
+                          onClick={() => onOpenEditor(p.id)}
+                          className="px-3 py-1.5 rounded-lg font-semibold transition-transform active:scale-[0.98]"
+                          style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
                         >
-                          {p.status.toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="font-mono-data text-xs text-[var(--text-muted)] truncate">
-                        {p.subdomain}.localhost · {p.draftDoc.templateKey}
+                          Open editor →
+                        </button>
+                        <div className="flex items-center gap-3 font-mono-data text-[11px]">
+                          <a
+                            href={`http://${p.subdomain}.localhost:5173/?mode=recruiter`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                          >
+                            <span>2D</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <a
+                            href={`http://${p.subdomain}.localhost:5173/?mode=immersive`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[var(--cool)] hover:underline"
+                          >
+                            <span>3D</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border)] text-xs">
-                      <button
-                        type="button"
-                        onClick={() => onOpenEditor(p.id)}
-                        className="text-[var(--signal)] hover:underline"
-                      >
-                        Open editor →
-                      </button>
-                      <a
-                        href={`http://${p.subdomain}.localhost:5173`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)]"
-                      >
-                        <span>{p.draftDoc.defaultMode}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 

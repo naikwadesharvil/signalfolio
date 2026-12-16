@@ -23,25 +23,25 @@ export const PALETTE_COLORS: Record<
     accent: '#C6F24E',
     secondary: '#7C9CFF',
     bg: '#07080B',
-    obsidian: '#121620',
+    obsidian: '#1B2232',
   },
   'electric-cool': {
     accent: '#7C9CFF',
     secondary: '#4FE3A1',
     bg: '#07080B',
-    obsidian: '#121620',
+    obsidian: '#1A2334',
   },
   'amber-forge': {
     accent: '#FFB454',
     secondary: '#C6F24E',
     bg: '#07080B',
-    obsidian: '#171412',
+    obsidian: '#241D18',
   },
   'crimson-pulse': {
     accent: '#FF6B6B',
     secondary: '#7C9CFF',
     bg: '#07080B',
-    obsidian: '#181115',
+    obsidian: '#251921',
   },
 };
 

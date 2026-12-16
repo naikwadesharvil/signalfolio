@@ -392,32 +392,53 @@ export function ImportPage({ onConfirmed, onGoManual }: ImportPageProps) {
                 className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[var(--text-muted)]">Name & Email</span>
+                  <span className="text-[var(--text-muted)]">Identity &amp; Contact</span>
                   <span className="font-mono-data text-[10px] text-[var(--ok)]">97% confidence</span>
                 </div>
-                <input
-                  type="text"
-                  value={draftDoc.basics.name}
-                  onChange={(e) =>
-                    setDraftDoc({
-                      ...draftDoc,
-                      basics: { ...draftDoc.basics, name: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-sm"
-                />
-                <input
-                  type="text"
-                  value={draftDoc.basics.headline}
-                  onChange={(e) =>
-                    setDraftDoc({
-                      ...draftDoc,
-                      basics: { ...draftDoc.basics, headline: e.target.value },
-                    })
-                  }
-                  placeholder="Headline"
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs"
-                />
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-mono-data text-[var(--text-muted)]">Full name</span>
+                  <input
+                    type="text"
+                    value={draftDoc.basics.name}
+                    onChange={(e) =>
+                      setDraftDoc({
+                        ...draftDoc,
+                        basics: { ...draftDoc.basics, name: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-sm"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-mono-data text-[var(--text-muted)]">Headline</span>
+                  <input
+                    type="text"
+                    value={draftDoc.basics.headline}
+                    onChange={(e) =>
+                      setDraftDoc({
+                        ...draftDoc,
+                        basics: { ...draftDoc.basics, headline: e.target.value },
+                      })
+                    }
+                    placeholder="Headline"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-mono-data text-[var(--text-muted)]">Email</span>
+                  <input
+                    type="email"
+                    value={draftDoc.basics.email ?? ''}
+                    onChange={(e) =>
+                      setDraftDoc({
+                        ...draftDoc,
+                        basics: { ...draftDoc.basics, email: e.target.value },
+                      })
+                    }
+                    placeholder="email@example.invalid"
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 py-1.5 text-xs font-mono-data"
+                  />
+                </label>
               </div>
 
               <div className="space-y-2">

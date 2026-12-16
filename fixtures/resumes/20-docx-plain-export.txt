@@ -1,0 +1,23 @@
+NORA HENDRICKS
+Senior Technical Writer & Documentation Architect
+nora.hendricks@example.invalid | linkedin.com/in/nora-h-synth | Portland, ME
+
+SUMMARY
+Documentation engineer turning complex OpenAPI specifications and multi-tenant RBAC architectures into clear quickstarts and schemas.
+
+EXPERIENCE
+Senior Documentation Engineer	Cascade Developer Tools	2021 – Present
+- Consolidated 18 legacy wiki pages into a single schema-backed MDX handbook reviewed via automated link lints.
+- Reduced developer onboarding support tickets by 39% through interactive runnable request examples.
+
+Technical Writer	Pinecone Software	2018 – 2021
+- Authored migration guides and API reference specifications for PostgreSQL-backed telemetry teams.
+
+PROJECTS
+SchemaDoc — Generates markdown reference tables directly from Zod schemas cleanly.
+
+EDUCATION
+B.A. Technical Communication, Northern State University (2014 – 2018)
+
+SKILLS
+Markdown, OpenAPI, Zod, TypeScript, Information Architecture, Git, Accessibility

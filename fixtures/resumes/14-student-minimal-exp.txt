@@ -1,0 +1,21 @@
+SAMIR PATEL
+samir.patel@example.invalid | github.com/samir-patel-synth | Columbus, OH
+
+SUMMARY
+First-year Honors Computer Science student exploring accessibility tooling and fast web rendering.
+
+EDUCATION
+B.S. in Computer Science, Buckeye Technological University — Expected May 2029 (GPA: 3.92/4.0)
+Relevant Coursework: Intro to Systems, Discrete Structures, Human-Centered Computing
+
+PROJECTS
+DormSwap — Lightweight peer textbook board
+- Built responsive marketplace in React and SQLite used by 230 campus residents during fall term.
+FocusCheck — Accessibility linter CLI
+- Checks HTML landmarks, heading hierarchy, and contrast pairs in under 200ms per route.
+
+AWARDS
+First Place, Buckeye Freshman Civic Hack (2026)
+
+SKILLS
+JavaScript, TypeScript, React, SQLite, HTML/CSS, Git, Playwright

@@ -1,0 +1,22 @@
+José Ángel García-Márquez
+Ingeniero de Software Full-Stack · Backend & Cloud
+jose.garcia@example.invalid | +34 600 000 111 | Madrid, España | github.com/jgarcia-synth
+
+PROFILE
+Full-stack engineer focused on TypeScript APIs, multilingual accessibility, and PostgreSQL row-level isolation.
+
+EXPERIENCE
+Senior Software Engineer — Ibérica Cloud S.L. (Mar 2022 – Present)
+- Migrated billing ledger from legacy batch scripts to transactional Postgres pipelines with zero discrepancy across 400k invoices.
+- Added bilingual screen-reader support across self-service onboarding screens.
+Software Engineer — Soluciones Delta (2019 – Feb 2022)
+- Built REST and webhook gateways serving retail logistics integrations across Iberia.
+
+PROJECTS
+RutaLimpia: Zero-cookie static portfolio generator preserving UTF-8 diacritics cleanly.
+
+EDUCATION
+B.S. Ingeniería Informática, Universidad Politécnica de Sintética (2015 – 2019)
+
+SKILLS
+TypeScript, PostgreSQL, Node.js, React, Docker, Internationalization, REST APIs

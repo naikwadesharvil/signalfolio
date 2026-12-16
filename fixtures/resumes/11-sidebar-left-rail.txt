@@ -1,0 +1,14 @@
+NOAH VANDERBILT                              EXPERIENCE
+Software Platform Architect                  Staff Software Engineer · Harbor Grid · Jan 2023 – Present
+noah.vanderbilt@example.invalid              - Designed multi-region event router handling 90M events/day.
++1 206-555-0194                              - Reduced database lock contention by 48% through batched writes.
+linkedin.com/in/noah-vanderbilt-synth        
+github.com/noah-v-synth                      Senior Systems Developer · Tidepool Labs · 2019 – Dec 2022
+                                             - Built sandboxed build runners in Go and Firecracker.
+CORE SKILLS                                  
+TypeScript, Go, PostgreSQL                   PROJECTS
+Redis, Docker, Kubernetes                    GridWatch: Real-time cluster lag visualizer built with TypeScript.
+GraphQL, gRPC                                
+                                             EDUCATION
+LANGUAGES                                    B.S. Computer Engineering, Rainier Polytechnic (2015 – 2019)
+English, Dutch                               

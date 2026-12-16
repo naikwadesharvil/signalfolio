@@ -1,0 +1,22 @@
+ELENA ALVAREZ
+Career Changer — Full-Stack HealthTech Software Engineer
+elena.alvarez@example.invalid | +1 (312) 555-0148 | github.com/elena-alvarez-synth
+
+SUMMARY
+Registered nurse of 6 years transitioning into software engineering to build calmer, clinician-centered triage software.
+
+PROJECTS
+ShiftHandoff: Structured nurse shift-note checklist app built with TypeScript, Hono, and PostgreSQL (tested with 14 clinicians).
+MedDoseGuard: Unit-conversion validator preventing pediatric dosage entry typos with deterministic range checks.
+
+EXPERIENCE
+ICU Registered Nurse, Lakeshore Community Hospital (2019 – 2025)
+- Coordinated critical care handoffs across 12-bed unit and championed structured EHR documentation templates.
+- Led unit usability pilot that cut charting turnaround time by 22% per shift.
+
+EDUCATION
+Full-Stack Software Engineering Bootcamp, Great Lakes Code Academy (2025 – 2026)
+B.S. Nursing, Midwest Health Sciences University (2015 – 2019)
+
+SKILLS
+TypeScript, React, Node.js, PostgreSQL, Hono, Clinical Workflows, Accessibility

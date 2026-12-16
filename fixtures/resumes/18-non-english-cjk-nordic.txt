@@ -1,0 +1,19 @@
+Søren Østergaard (박민재 · Renée Müller-Weiß)
+soren.ostergaard@example.invalid | +45 20 12 34 56 | Aarhus, Denmark | github.com/soren-o-synth
+
+SUMMARY
+Design-minded frontend engineer building low-latency interactive graphics and typography systems with UTF-8 preservation.
+
+EXPERIENCE
+Lead Frontend Engineer · Nordic Canvas ApS · 2021 – Present
+- Delivered sub-second static landing sites with progressively loaded Three.js data visualizations.
+- Designed automated font subsetting for Latin-Extended and Hangul glyph ranges, cutting font payload by 52%.
+
+PROJECTS
+GlyphForge: Font subsetting CLI and WebGL text atlas builder supporting non-ASCII scripts.
+
+EDUCATION
+M.Sc. Computer Graphics, Jutland Technical University (2018 – 2020)
+
+SKILLS
+TypeScript, Three.js, React, CSS Typography, WebGL, Unicode, Vite

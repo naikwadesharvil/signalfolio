@@ -1,0 +1,17 @@
+TARIQ HADDAD
+Backend & Distributed Systems Developer
+Email: tariq.haddad@example.invalid | GitHub: @tariq-h-synth | LinkedIn: /in/tariq-haddad-synth
+
+EXPERIENCE
+Senior Backend Engineer | Cedar Telemetry | Jan 2023 – Present
+- Designed hash-ring job shard coordinator processing 15M scheduled webhooks weekly.
+- Eliminated duplicate cron execution bursts via transactional advisory locks.
+
+PROJECTS
+LockStep: Advisory lock helper library for Drizzle and PostgreSQL migrations.
+
+EDUCATION
+B.S. Computer Engineering, Levant Synthetic University (2018 – 2022)
+
+SKILLS
+TypeScript, PostgreSQL, Drizzle ORM, Hono, Redis, Docker

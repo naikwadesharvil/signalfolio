@@ -17,9 +17,11 @@
     "@signalfolio/exporters": "workspace:*",
     "@signalfolio/renderer": "workspace:*",
     "@signalfolio/schema": "workspace:*",
+    "@tesseract.js-data/eng": "^1.0.0",
     "drizzle-orm": "^0.39.3",
     "hono": "^4.7.4",
     "mammoth": "^1.13.1",
+    "tesseract.js": "^7.0.0",
     "unpdf": "^3.1.0",
     "zod": "^3.24.2"
   },

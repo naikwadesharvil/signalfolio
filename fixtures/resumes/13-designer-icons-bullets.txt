@@ -1,0 +1,24 @@
+ZOE TAKAHASHI
+Brand & Interactive 3D Designer · Seattle, WA
+zoe.takahashi@example.invalid · portfolio: https://zoetakahashi.example.invalid · dribbble.com/zoet-synth
+
+PROFILE
+Design systems and spatial web designer pairing crisp 2D recruiter ergonomics with interactive WebGL scenes.
+
+EXPERIENCE
+Senior Visual & Systems Designer — Atelier Quartz (03/2023 – Present)
+◆ Crafted modular monochrome UI kit with accessible lime signal states used across 6 client launches.
+◆ Audited contrast and focus-ring visibility across dark interfaces (0 WCAG AA failures).
+Interactive Designer — Pacific Craft Studio (2020 – 02/2023)
+▸ Directed low-triangle Three.js brand stages staying under 400 KB gzipped on mobile devices.
+▸ Delivered component tokens and Figma specs for rapid engineering handoff.
+
+SELECTED CASE STUDIES
+★ Lumen Stage — Procedural WebGL exhibition template with instant keyboard-only navigation fallback.
+❖ FolioPress — Print stylesheet generator matching web token hierarchy cleanly.
+
+EDUCATION
+B.F.A. Interactive Design, Cascadia Art Institute (2016 – 2020)
+
+SKILLS
+Figma, Three.js, CSS Tokens, Typography, WCAG AA, Design Systems, Framer Motion

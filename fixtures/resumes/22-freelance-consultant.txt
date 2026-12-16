@@ -1,0 +1,26 @@
+MAYA KORHONEN
+Independent Web Performance & Accessibility Consultant
+maya.korhonen@example.invalid | Helsinki, Finland | mayakorhonen.example.invalid
+
+SUMMARY
+Independent web consultant auditing Core Web Vitals, static bundle sizes, and WCAG 2.1 AA compliance for SaaS engineering teams.
+
+EXPERIENCE
+Principal Accessibility Consultant, Korhonen Studio (Jan 2021 – Present)
+- Delivered 24 accessibility remediation sprints raising client Lighthouse accessibility scores from ~71 to 100.
+- Replaced heavy SPA landing pages with pre-rendered static HTML layers (< 25 KB gzipped).
+
+Frontend Performance Engineer, Aurora Retail Tech (2018 – Dec 2020)
+- Reduced mobile TBT from 480ms to 25ms by lazy-loading interactive WebGL canvases after first paint.
+
+PROJECTS
+AuditSnap: Local Playwright and axe-core batch runner emitting deterministic WCAG JSON diffs.
+
+AWARDS
+Nordic Web Accessibility Excellence Citation (2023)
+
+EDUCATION
+M.Sc. Computer Science, Helsinki Synthetic University (2016 – 2018)
+
+SKILLS
+Accessibility, Lighthouse CI, Playwright, TypeScript, HTML, CSS, Web Performance

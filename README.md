@@ -25,14 +25,20 @@ On first run, the API initializes an embedded local **PGlite** (PostgreSQL in We
 | Surface | URL |
 | --- | --- |
 | **Web App (Landing & Studio)** | http://localhost:5173 |
+| **Admin Console** | http://localhost:5173/admin |
 | **API Server & Health Check** | http://localhost:3001/api/health |
 | **Demo Portfolio (`Constellation` 3D)** | http://demo.localhost:5173 |
 | **Sample Portfolio (`Path` 3D)** | http://priya.localhost:5173 |
 | **Sample Portfolio (`Gallery` 3D)** | http://mateo.localhost:5173 |
 
-- **Demo Account:** Click **"Continue with Demo account"** in the Sign-in modal, or log in with:
+- **Demo Account** (enabled only when `NODE_ENV !== 'production'` and `ALLOW_DEMO_LOGIN=true`):
   - **Email:** `demo@signalfolio.local`
   - **Password:** `DemoPass2026!`
+- **Local Admin Account** (seeded automatically; `/admin` returns 404 to non-admins):
+  - **Email:** `admin@signalfolio.local`
+  - **Password:** `AdminPass2026!`
+  - Create or promote additional admins only via CLI: `pnpm admin:create <email> [--password <pw>] [--name "<Name>"]`
+  - See [docs/reports/admin.md](docs/reports/admin.md) for the role model, privacy rules, and moderation workflows.
 
 ---
 

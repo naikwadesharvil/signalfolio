@@ -8,7 +8,8 @@ export type NavDestination =
   | 'templates'
   | 'ai-studio'
   | 'analytics'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 export interface AuthUser {
   id: string;
@@ -16,8 +17,26 @@ export interface AuthUser {
   name: string;
   handle: string;
   plan: string;
+  role: 'user' | 'admin';
+  status: 'active' | 'suspended';
+  suspensionReason: string | null;
+  emailConfirmed: boolean;
   intakeRole: string;
   isDemo: boolean;
+}
+
+export interface CapabilitiesPayload {
+  githubOAuthConfigured: boolean;
+  demoLoginEnabled: boolean;
+  featureSwitches: {
+    signupsEnabled: boolean;
+    aiEnabled: boolean;
+    enabledTemplates: {
+      constellation: boolean;
+      path: boolean;
+      gallery: boolean;
+    };
+  };
 }
 
 export interface PortfolioRow {
@@ -30,6 +49,8 @@ export interface PortfolioRow {
   draftDoc: PortfolioDoc;
   settings: PortfolioSettings;
   status: string;
+  unpublishReason?: string | null;
+  unpublishedByAdminAt?: string | null;
   currentSnapshotId: string | null;
   updatedAt: string;
 }

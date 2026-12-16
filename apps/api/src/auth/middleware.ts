@@ -13,6 +13,10 @@ export interface AuthUser {
   name: string;
   handle: string;
   plan: string;
+  role: 'user' | 'admin';
+  status: 'active' | 'suspended';
+  suspensionReason: string | null;
+  emailConfirmed: boolean;
   intakeRole: string;
   isDemo: boolean;
 }
@@ -43,6 +47,10 @@ export function createSessionMiddleware(dbCtx: DatabaseContext) {
         isDemo: users.isDemo,
         handle: profiles.handle,
         plan: profiles.plan,
+        role: profiles.role,
+        status: profiles.status,
+        suspensionReason: profiles.suspensionReason,
+        emailConfirmedAt: profiles.emailConfirmedAt,
         intakeRole: profiles.intakeRole,
       })
       .from(sessions)
@@ -70,6 +78,10 @@ export function createSessionMiddleware(dbCtx: DatabaseContext) {
       name: row.name,
       handle: row.handle,
       plan: row.plan,
+      role: row.role === 'admin' ? 'admin' : 'user',
+      status: row.status === 'suspended' ? 'suspended' : 'active',
+      suspensionReason: row.suspensionReason ?? null,
+      emailConfirmed: Boolean(row.emailConfirmedAt),
       intakeRole: row.intakeRole,
       isDemo: row.isDemo,
     });
@@ -83,6 +95,20 @@ export function requireAuth(c: Context<AppEnv>): AuthUser {
   if (!user) {
     throw new AuthRequiredError();
   }
+  if (user.status === 'suspended') {
+    throw new SuspendedUserError(user.suspensionReason ?? undefined);
+  }
+  return user;
+}
+
+export function requireAdmin(c: Context<AppEnv>): AuthUser {
+  const user = c.get('user');
+  if (!user) {
+    throw new AuthRequiredError();
+  }
+  if (user.status === 'suspended' || user.role !== 'admin') {
+    throw new AdminRequiredError();
+  }
   return user;
 }
 
@@ -90,5 +116,19 @@ export class AuthRequiredError extends Error {
   constructor() {
     super('Authentication required');
     this.name = 'AuthRequiredError';
+  }
+}
+
+export class AdminRequiredError extends Error {
+  constructor() {
+    super('Administrator access required');
+    this.name = 'AdminRequiredError';
+  }
+}
+
+export class SuspendedUserError extends Error {
+  constructor(readonly reason?: string) {
+    super(reason ? `Your account is suspended: ${reason}` : 'Your account is suspended.');
+    this.name = 'SuspendedUserError';
   }
 }

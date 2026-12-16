@@ -21,6 +21,7 @@ const LazyPortfolioStage = lazy(() =>
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
   onDemoLogin: () => void;
+  demoLoginEnabled?: boolean;
 }
 
 const HERO_SCENE_DATA: SceneData = {
@@ -124,7 +125,11 @@ const FAQS = [
   },
 ];
 
-export function LandingPage({ onOpenAuth, onDemoLogin }: LandingPageProps) {
+export function LandingPage({
+  onOpenAuth,
+  onDemoLogin,
+  demoLoginEnabled = true,
+}: LandingPageProps) {
   const [scrolled, setScrolled] = useState(false);
   const [heroMode, setHeroMode] = useState<'3d' | 'recruiter'>('3d');
   const [resumeStep, setResumeStep] = useState<'raw' | 'structured' | 'spatial'>('structured');
@@ -232,13 +237,15 @@ export function LandingPage({ onOpenAuth, onDemoLogin }: LandingPageProps) {
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
               <span>No card. Export everything, any time.</span>
-              <button
-                type="button"
-                onClick={onDemoLogin}
-                className="text-[var(--signal)] hover:underline font-mono-data"
-              >
-                Instant Demo Workspace →
-              </button>
+              {demoLoginEnabled && (
+                <button
+                  type="button"
+                  onClick={onDemoLogin}
+                  className="text-[var(--signal)] hover:underline font-mono-data"
+                >
+                  Instant Demo Workspace →
+                </button>
+              )}
             </div>
           </div>
 

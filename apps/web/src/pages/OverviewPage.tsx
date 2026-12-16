@@ -164,6 +164,11 @@ export function OverviewPage({
                             {p.draftDoc.palette}
                           </span>
                         </div>
+                        {p.unpublishReason && (
+                          <div className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-2.5 py-1.5 text-[11px] text-[var(--warn)]">
+                            <strong>Moderation note:</strong> {p.unpublishReason}
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)] text-xs">
                         <button

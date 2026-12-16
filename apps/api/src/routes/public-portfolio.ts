@@ -15,6 +15,7 @@ import {
   careerProfiles,
   portfolioSnapshots,
   portfolios,
+  profiles,
   shareLinks,
   tailoredViews,
 } from '../db/schema.js';
@@ -58,6 +59,15 @@ export function createPublicPortfolioRoutes(
       (port.status !== 'published' && port.status !== 'has_changes') ||
       !port.currentSnapshotId
     ) {
+      return null;
+    }
+
+    const ownerProf = await dbCtx.db
+      .select({ status: profiles.status })
+      .from(profiles)
+      .where(eq(profiles.userId, port.userId))
+      .limit(1);
+    if (ownerProf[0]?.status === 'suspended') {
       return null;
     }
 
@@ -132,6 +142,8 @@ export function createPublicPortfolioRoutes(
       ogImageUrl: `${canonicalUrl.replace(/\/+$/, '')}/og.svg`,
       sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
+      reportEndpoint: '/api/public/reports',
+      reportSubdomain: subdomain,
     });
 
     applySecurityHeaders(c);
@@ -217,6 +229,18 @@ export function createPublicPortfolioRoutes(
     const port = portRows[0];
     if (!port) return c.text('Portfolio not found', 404);
 
+    const shareOwnerProf = await dbCtx.db
+      .select({ status: profiles.status })
+      .from(profiles)
+      .where(eq(profiles.userId, port.userId))
+      .limit(1);
+    if (shareOwnerProf[0]?.status === 'suspended') {
+      return c.html(
+        '<!doctype html><html><body style="font-family:sans-serif;background:#07080B;color:#E8EAF0;padding:48px"><h1>Unavailable</h1><p>This portfolio is currently unavailable.</p></body></html>',
+        404,
+      );
+    }
+
     let bundle = await loadPublishedBundle(port.subdomain);
     if (!bundle) {
       // Allow share link preview from draft if not published yet
@@ -268,6 +292,8 @@ export function createPublicPortfolioRoutes(
       shareToken: rawToken,
       tailoredLabel,
       highlightedProjectIds,
+      reportEndpoint: '/api/public/reports',
+      reportSubdomain: port.subdomain,
     });
     applySecurityHeaders(c);
     return c.html(html);

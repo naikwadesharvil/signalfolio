@@ -37,6 +37,7 @@ import {
 } from '../db/schema.js';
 import type { StorageAdapter } from '../storage/adapter.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
+import { getFeatureSwitches } from '../lib/system-settings.js';
 
 const CreatePortfolioSchema = z.object({
   title: z.string().min(1).max(120),
@@ -631,6 +632,17 @@ export function createProtectedRoutes(
       return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
     }
 
+    const switches = await getFeatureSwitches(dbCtx);
+    if (!switches.enabledTemplates[parsed.data.templateKey]) {
+      return c.json(
+        {
+          error: 'template_disabled',
+          message: `Template "${parsed.data.templateKey}" is currently disabled by an administrator.`,
+        },
+        403,
+      );
+    }
+
     if (user.plan !== 'pro') {
       if (parsed.data.templateKey === 'gallery') {
         return c.json(
@@ -745,6 +757,17 @@ export function createProtectedRoutes(
       return c.json({ error: 'not_found' }, 404);
     }
 
+    const switches = await getFeatureSwitches(dbCtx);
+    if (!switches.enabledTemplates[port.draftDoc.templateKey]) {
+      return c.json(
+        {
+          error: 'template_disabled',
+          message: `Template "${port.draftDoc.templateKey}" is currently disabled by an administrator.`,
+        },
+        403,
+      );
+    }
+
     // Claims gate (enforced here and expanded in B4): reject unsupported unconfirmed claims
     const unconfirmed = port.draftDoc.claims.filter((cl) => cl.status === 'unsupported');
     if (unconfirmed.length > 0) {
@@ -809,6 +832,8 @@ export function createProtectedRoutes(
       .update(portfolios)
       .set({
         status: 'published',
+        unpublishReason: null,
+        unpublishedByAdminAt: null,
         currentSnapshotId: snapshot!.id,
         updatedAt: new Date(),
       })
@@ -864,6 +889,8 @@ export function createProtectedRoutes(
         draftDoc: snap.doc,
         currentSnapshotId: snap.id,
         status: 'published',
+        unpublishReason: null,
+        unpublishedByAdminAt: null,
         updatedAt: new Date(),
       })
       .where(and(eq(portfolios.id, id), eq(portfolios.userId, user.id)))

@@ -138,6 +138,14 @@ export function PortfoliosPage({
                   Palette: {p.draftDoc.palette}
                 </span>
               </div>
+              {p.unpublishReason && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-3 py-2 text-xs text-[var(--warn)]"
+                >
+                  <strong>Moderation note:</strong> {p.unpublishReason}
+                </div>
+              )}
               <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between text-xs gap-2">
                 <div className="flex items-center gap-2">
                   <button
@@ -197,6 +205,119 @@ export function SettingsPage({
   const { pushToast } = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [displayName, setDisplayName] = useState(user.name);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [sendingEmailStub, setSendingEmailStub] = useState(false);
+  const [devConfirmUrl, setDevConfirmUrl] = useState<string | null>(null);
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await fetch('/api/account/profile', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name: displayName }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.message ?? json.error ?? 'Could not update profile');
+      pushToast({ title: 'Account profile saved', tone: 'ok' });
+      onPlanChanged?.();
+    } catch (err) {
+      pushToast({
+        title: 'Save failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      pushToast({ title: 'Passwords do not match', tone: 'warn' });
+      return;
+    }
+    setChangingPw(true);
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.message ?? json.error ?? 'Could not change password');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      pushToast({ title: 'Password updated', tone: 'ok' });
+    } catch (err) {
+      pushToast({
+        title: 'Password change failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    } finally {
+      setChangingPw(false);
+    }
+  }
+
+  async function handleRequestEmailStub() {
+    setSendingEmailStub(true);
+    setDevConfirmUrl(null);
+    try {
+      const res = await fetch('/api/auth/request-email-confirm-stub', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const json = (await res.json()) as { message?: string; devConfirmUrl?: string; error?: string };
+      if (!res.ok) throw new Error(json.message ?? json.error ?? 'Failed');
+      if (json.devConfirmUrl) setDevConfirmUrl(json.devConfirmUrl);
+      pushToast({
+        title: 'Email confirmation stub generated',
+        description: 'Link printed to the API dev console.',
+        tone: 'ok',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'Stub request failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    } finally {
+      setSendingEmailStub(false);
+    }
+  }
+
+  async function handleConfirmEmailStub(url: string) {
+    try {
+      const token = new URL(url).searchParams.get('confirm_email_token') ?? '';
+      const res = await fetch('/api/auth/confirm-email-stub', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ token }),
+      });
+      if (!res.ok) throw new Error('Failed to confirm');
+      setDevConfirmUrl(null);
+      pushToast({ title: 'Email confirmation stub completed', tone: 'ok' });
+      onPlanChanged?.();
+    } catch (err) {
+      pushToast({
+        title: 'Confirmation failed',
+        description: err instanceof Error ? err.message : 'Error',
+        tone: 'danger',
+      });
+    }
+  }
 
   async function handleDeleteAccount() {
     setDeleting(true);
@@ -222,19 +343,123 @@ export function SettingsPage({
     <div className="space-y-5">
       <div className="hairline-card rounded-2xl p-6 space-y-4">
         <h1 className="text-xl font-semibold tracking-tight">Account & Data Portability</h1>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono-data">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono-data">
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="text-[var(--text-muted)]">Email</div>
-            <div className="mt-1">{user.email}</div>
+            <div className="text-[var(--text)]/75">Email</div>
+            <div className="mt-1 truncate">{user.email}</div>
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="text-[var(--text-muted)]">Handle</div>
+            <div className="text-[var(--text)]/75">Handle</div>
             <div className="mt-1">@{user.handle}</div>
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="text-[var(--text-muted)]">Plan</div>
+            <div className="text-[var(--text)]/75">Plan</div>
             <div className="mt-1 uppercase">{user.plan}</div>
           </div>
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
+            <div className="text-[var(--text)]/75">Email check (local stub)</div>
+            <div className="mt-1 text-[var(--text)]">
+              {user.emailConfirmed ? 'Confirmed (local stub)' : 'Not confirmed (stub)'}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[var(--border)]">
+          <form onSubmit={handleSaveProfile} className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-medium">Account profile</h2>
+              {!user.emailConfirmed && (
+                <button
+                  type="button"
+                  disabled={sendingEmailStub}
+                  onClick={() => void handleRequestEmailStub()}
+                  className="text-[11px] font-mono-data text-[var(--signal)] hover:underline disabled:opacity-50"
+                >
+                  {sendingEmailStub ? 'Generating...' : 'Send email confirm stub'}
+                </button>
+              )}
+            </div>
+            {devConfirmUrl && (
+              <div className="rounded-lg border border-[var(--signal)]/40 bg-[var(--surface-1)] p-2.5 text-xs space-y-1">
+                <p className="text-[var(--text-muted)]">Local stub printed to API dev console.</p>
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmEmailStub(devConfirmUrl)}
+                  className="font-mono-data text-[11px] text-[var(--signal)] underline"
+                >
+                  Confirm email via local stub →
+                </button>
+              </div>
+            )}
+            <label className="block text-xs text-[var(--text-muted)]">
+              Display name
+              <input
+                type="text"
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--signal)]"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold"
+              style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
+            >
+              {savingProfile ? 'Saving...' : 'Save profile'}
+            </button>
+          </form>
+
+          <form onSubmit={handleChangePassword} className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-4 space-y-3">
+            <h2 className="text-sm font-medium">Change password</h2>
+            {user.isDemo ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                The shared Demo workspace password is fixed so evaluators can sign in reliably.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Current"
+                    aria-label="Current password"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--signal)]"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New (8+ chars)"
+                    aria-label="New password"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--signal)]"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new"
+                    aria-label="Confirm new password"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--signal)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={changingPw}
+                  className="px-3.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs font-medium hover:border-[var(--signal)]"
+                >
+                  {changingPw ? 'Updating...' : 'Update password'}
+                </button>
+              </>
+            )}
+          </form>
         </div>
 
         <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -309,7 +534,7 @@ export function SettingsPage({
               type="button"
               disabled={deleting}
               onClick={() => void handleDeleteAccount()}
-              className="px-3.5 py-1.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--danger)] text-[#080A0E] text-xs font-semibold"
             >
               {deleting ? 'Deleting...' : 'Confirm permanent deletion'}
             </button>

@@ -91,7 +91,7 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
   router.get('/status', async (c) => {
     const user = requireAuth(c);
-    const { status } = await getActiveProviderStatus();
+    const { status } = await getActiveProviderStatus({ refresh: true });
     const quota = await getQuotaSummary(user.id, user.plan);
     const recentRuns = await dbCtx.db
       .select({
@@ -113,25 +113,25 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const adapters = [
       {
         id: 'mock',
-        label: 'Mock (Deterministic Local)',
+        label: 'Demo AI (mock)',
         state: status.active === 'mock' ? 'active' : 'standby',
-        detail: 'Always available offline for zero-cost testing & demo use.',
+        detail: 'Deterministic offline fallback when Ollama is unreachable or during unit tests.',
       },
       {
         id: 'ollama',
-        label: `Ollama (${status.ollamaUrl})`,
+        label: `Local AI: ${status.ollamaModel.replace(/:latest$/, '')}`,
         state: status.ollamaReachable ? (status.active === 'ollama' ? 'active' : 'ready') : 'offline',
         detail: status.ollamaReachable
-          ? 'Local Ollama model detected and reachable.'
-          : 'Not running or model not pulled locally — safely inactive.',
+          ? `Connected to ${status.ollamaUrl} (${status.ollamaModel}).`
+          : `Ollama unreachable or ${status.ollamaModel} not pulled at ${status.ollamaUrl}.`,
       },
       {
         id: 'hosted',
         label: 'Hosted LLM Adapter',
         state: status.hostedEnabled ? 'active' : 'disabled',
         detail: status.hostedEnabled
-          ? 'Configured via SIGNALFOLIO_HOSTED_LLM_KEY.'
-          : 'Disabled without SIGNALFOLIO_HOSTED_LLM_KEY (no paid calls made).',
+          ? 'Configured via HOSTED_AI_API_KEY.'
+          : 'Disabled without HOSTED_AI_API_KEY (no paid calls made).',
       },
     ];
 

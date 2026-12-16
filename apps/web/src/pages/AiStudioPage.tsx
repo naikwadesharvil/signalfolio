@@ -16,8 +16,11 @@ import type { OverviewPayload } from '../types.js';
 interface AiStatusPayload {
   status: {
     active: 'mock' | 'ollama' | 'hosted';
+    activeModel?: string;
+    displayLabel?: string;
     ollamaReachable: boolean;
     ollamaUrl: string;
+    ollamaModel?: string;
     hostedEnabled: boolean;
   };
   adapters: Array<{
@@ -161,22 +164,42 @@ export function AiStudioPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({ text: bulletInput, sourceContext: bulletContext }),
       });
       const json = (await res.json()) as {
         runId?: string;
-        result?: { before: string; after: string; sourceSpan: string; status: string };
+        result?: {
+          before: string;
+          after: string;
+          sourceSpan: string;
+          status: string;
+          usage?: { fallbackUsed?: boolean; provider?: string };
+        };
         message?: string;
       };
       if (!res.ok || !json.result || !json.runId) {
         throw new Error(json.message ?? 'Could not refine bullet');
       }
       setImproveResult({ runId: json.runId, ...json.result });
+      if (json.result.usage?.fallbackUsed) {
+        pushToast({
+          title: 'Fell back to Demo AI (mock)',
+          description: 'Local Ollama request timed out or returned invalid schema; grounded fallback used.',
+          tone: 'warn',
+        });
+      }
       await loadStatus();
     } catch (err) {
+      const msg =
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? 'Local AI timed out after 25s. Try shortening the input or retrying.'
+          : err instanceof Error
+            ? err.message
+            : 'Error';
       pushToast({
         title: 'Bullet improver failed',
-        description: err instanceof Error ? err.message : 'Error',
+        description: msg,
         tone: 'danger',
       });
     } finally {
@@ -232,6 +255,7 @@ export function AiStudioPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           projectName: qaProject,
           answers: { goal: qaGoal, role: qaRole, outcome: qaOutcome },
@@ -265,6 +289,7 @@ export function AiStudioPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           name: repoName,
           description: repoDesc,
@@ -313,6 +338,7 @@ export function AiStudioPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({ portfolioId: portId }),
       });
       const json = (await res.json()) as {
@@ -382,16 +408,34 @@ export function AiStudioPage({
               Every suggestion cites your supplied text, flags ungrounded claims, and logs token &amp; cost telemetry without storing raw prompts.
             </p>
           </div>
-          <div
-            data-testid="ai-quota-pill"
-            className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-mono-data"
-          >
-            <div className="text-[var(--text-muted)]">Monthly Quota</div>
-            <div className="mt-0.5 text-sm font-semibold text-[var(--signal)]">
-              {statusData.quota.used} / {statusData.quota.limit} calls
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              data-testid="ai-studio-active-provider"
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-mono-data ${
+                statusData.status.active === 'ollama'
+                  ? 'border-[var(--ok)]/40 bg-[var(--surface-2)] text-[var(--ok)]'
+                  : 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-muted)]'
+              }`}
+            >
+              <div className="text-[10px] uppercase opacity-75">Active Provider</div>
+              <div className="mt-0.5 font-semibold">
+                {statusData.status.displayLabel ??
+                  (statusData.status.active === 'ollama'
+                    ? `Local AI: ${statusData.status.ollamaModel ?? 'llama3.2'}`
+                    : 'Demo AI (mock)')}
+              </div>
             </div>
-            <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
-              Cost logged: ${(statusData.quota.totalCostMicros / 1_000_000).toFixed(4)}
+            <div
+              data-testid="ai-quota-pill"
+              className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface-2)] px-4 py-2.5 text-xs font-mono-data"
+            >
+              <div className="text-[var(--text-muted)]">Monthly Quota</div>
+              <div className="mt-0.5 text-sm font-semibold text-[var(--signal)]">
+                {statusData.quota.used} / {statusData.quota.limit} calls
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                Cost logged: ${(statusData.quota.totalCostMicros / 1_000_000).toFixed(4)}
+              </div>
             </div>
           </div>
         </div>

@@ -19,6 +19,7 @@ export function TailoredViewSection({ portfolioId }: { portfolioId: string }) {
     'Seeking an engineer experienced in PostgreSQL Row-Level Security, multi-tenant isolation, Drizzle ORM, TypeScript, and Vitest.',
   );
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<{
     sharePath: string;
     pdfPath: string;
@@ -29,11 +30,13 @@ export function TailoredViewSection({ portfolioId }: { portfolioId: string }) {
   async function handleTailor(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/portfolios/${portfolioId}/tailored-views`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({ jobTitle, company, jobDescription: jd }),
       });
       const json = (await res.json()) as {
@@ -54,9 +57,16 @@ export function TailoredViewSection({ portfolioId }: { portfolioId: string }) {
       });
       pushToast({ title: `Tailored view created for ${company}`, tone: 'ok' });
     } catch (err) {
+      const msg =
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? 'Tailoring timed out after 25s — please try again.'
+          : err instanceof Error
+            ? err.message
+            : 'Error';
+      setErrorMsg(msg);
       pushToast({
         title: 'Tailoring error',
-        description: err instanceof Error ? err.message : 'Error',
+        description: msg,
         tone: 'danger',
       });
     } finally {
@@ -110,11 +120,17 @@ export function TailoredViewSection({ portfolioId }: { portfolioId: string }) {
           <button
             type="submit"
             disabled={loading}
-            className="px-3.5 py-1.5 rounded-lg font-semibold text-xs"
+            className="px-3.5 py-1.5 rounded-lg font-semibold text-xs disabled:opacity-50"
             style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
           >
-            {loading ? 'Tailoring...' : 'Generate tailored Recruiter link & PDF'}
+            {loading ? 'Tailoring with active AI (reordering only)...' : 'Generate tailored Recruiter link & PDF'}
           </button>
+
+          {errorMsg && (
+            <div role="alert" className="rounded-lg border border-[var(--danger)]/40 bg-[var(--surface-1)] px-3 py-2 text-[11px] text-[var(--danger)]">
+              {errorMsg}
+            </div>
+          )}
 
           {result && (
             <div className="pt-2 border-t border-[var(--border)] space-y-2">

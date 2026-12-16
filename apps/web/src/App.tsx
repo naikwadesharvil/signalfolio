@@ -49,6 +49,10 @@ function WorkspaceApp() {
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [aiBadge, setAiBadge] = useState<{ label: string; kind: 'mock' | 'ollama' | 'hosted' }>({
+    label: 'Checking AI...',
+    kind: 'mock',
+  });
 
   const loadMe = useCallback(async () => {
     try {
@@ -84,6 +88,16 @@ function WorkspaceApp() {
   useEffect(() => {
     if (me?.user) {
       void loadOverview();
+      fetch('/api/ai/status', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json: { status?: { active: 'mock' | 'ollama' | 'hosted'; displayLabel: string } } | null) => {
+          if (json?.status) {
+            setAiBadge({ label: json.status.displayLabel, kind: json.status.active });
+          }
+        })
+        .catch(() => {
+          setAiBadge({ label: 'Demo AI (mock)', kind: 'mock' });
+        });
     }
   }, [me?.user, loadOverview]);
 
@@ -265,6 +279,8 @@ function WorkspaceApp() {
       <AppShell
         user={me.user}
         activeNav={activeNav}
+        aiLabel={aiBadge.label}
+        aiKind={aiBadge.kind}
         onNavigate={(dest) => {
           setEditingPortfolioId(null);
           setActiveNav(dest);

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import { CareerProfileDocSchema, fromJsonResume } from '@signalfolio/schema';
-import { parseResumeText } from '@signalfolio/ai';
+import { parseResumeText, parseResumeWithAi } from '@signalfolio/ai';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import {
@@ -113,7 +113,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
         parseResult = parseResumeText(outcome.text, file.name);
       }
     } else {
-      parseResult = parseResumeText(outcome.text, file.name);
+      parseResult = await parseResumeWithAi(outcome.text, file.name);
     }
 
     const [createdDoc] = await dbCtx.db

@@ -13,7 +13,7 @@ function extractCookie(res: Response): string {
   return raw.split(';')[0]!;
 }
 
-describe('Phase A3 Resume & GitHub Import Pipeline', () => {
+describe('Phase A3 & End-to-End Resume Import Pipeline', () => {
   const tmpDirs: string[] = [];
 
   afterEach(async () => {
@@ -34,7 +34,6 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
     const demoRes = await app.request('/api/auth/demo', { method: 'POST' });
     const cookie = extractCookie(demoRes);
 
-    // Spoofed PDF without %PDF- header
     const badForm = new FormData();
     badForm.append('file', new File(['not a real pdf'], 'fake.pdf', { type: 'application/pdf' }));
     const badRes = await app.request('/api/import/resume', {
@@ -43,8 +42,10 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
       body: badForm,
     });
     expect(badRes.status).toBe(400);
+    const badJson = (await badRes.json()) as { error: string; nextStep?: string };
+    expect(badJson.error).toBe('magic_byte_mismatch');
+    expect(badJson.nextStep).toBeTruthy();
 
-    // Nearly empty txt -> scanned/empty detection
     const emptyForm = new FormData();
     emptyForm.append('file', new File(['   \n  '], 'empty.txt', { type: 'text/plain' }));
     const emptyRes = await app.request('/api/import/resume', {
@@ -59,7 +60,7 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
     await dbCtx.close();
   });
 
-  it('parses resume without saving until confirmed, then confirms & purges raw file', async () => {
+  it('parses resume without saving until confirmed, purges raw upload immediately after parse, and isolates users', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-a3-flow-'));
     tmpDirs.push(tmpDir);
 
@@ -111,18 +112,18 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
     };
     expect(uploaded.parseResult.doc.basics.name).toBe('JORDAN VANCE');
 
-    // Verify CareerProfile has NOT changed before confirmation
+    // Privacy default: raw upload deleted immediately after parsing
+    const storedAfterParse = await storage.list('imports/');
+    expect(storedAfterParse.length).toBe(0);
+
+    // CareerProfile has NOT changed before confirmation
     const beforeProf = await app.request('/api/career-profile', { headers: { cookie: cookieA } });
     const beforeJson = (await beforeProf.json()) as {
       careerProfile: { doc: { basics: { name: string } } };
     };
     expect(beforeJson.careerProfile.doc.basics.name).toBe('Devon Brooks');
 
-    // Verify raw file exists in storage before confirmation
-    const storedBefore = await storage.list('imports/');
-    expect(storedBefore.length).toBe(1);
-
-    // Cross-user isolation: User B cannot confirm User A's upload
+    // Cross-user isolation: User B cannot confirm or inspect User A's upload
     const hijackConfirm = await app.request(`/api/import/${uploaded.documentId}/confirm`, {
       method: 'POST',
       headers: { cookie: cookieB, 'content-type': 'application/json' },
@@ -138,11 +139,6 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
     });
     expect(confirmRes.status).toBe(200);
 
-    // Raw file purged after confirmation
-    const storedAfter = await storage.list('imports/');
-    expect(storedAfter.length).toBe(0);
-
-    // Profile now updated
     const afterProf = await app.request('/api/career-profile', { headers: { cookie: cookieA } });
     const afterJson = (await afterProf.json()) as {
       careerProfile: { doc: { basics: { name: string } } };
@@ -158,6 +154,110 @@ describe('Phase A3 Resume & GitHub Import Pipeline', () => {
     expect(ghRes.status).toBe(200);
     const ghJson = (await ghRes.json()) as { projects: Array<{ name: string }> };
     expect(ghJson.projects.length).toBeGreaterThanOrEqual(2);
+
+    await dbCtx.close();
+  });
+
+  it('supports async staged import, refresh-safe active lookup, cancel, paste-text, and role-based auto-build', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-a3-wizard-'));
+    tmpDirs.push(tmpDir);
+
+    const dbCtx = await createDatabase(':memory:');
+    await ensureSeeded(dbCtx);
+    const storage = new LocalStorageAdapter(tmpDir);
+    const app = createApp({ dbCtx, storage });
+
+    const reg = await app.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'designer-wizard@example.invalid',
+        password: 'Password123!',
+        name: 'Zoe Wizard',
+        intakeRole: 'designer',
+      }),
+    });
+    const cookie = extractCookie(reg);
+
+    // 1. Async resume upload returns 202 and completes to stage="review"
+    const designerText = await fs.readFile(
+      path.resolve(process.cwd(), 'fixtures/resumes/03-product-designer.txt'),
+      'utf-8',
+    );
+    const asyncForm = new FormData();
+    asyncForm.append('file', new File([designerText], 'mateo.txt', { type: 'text/plain' }));
+    const asyncRes = await app.request('/api/import/resume?async=true', {
+      method: 'POST',
+      headers: { cookie },
+      body: asyncForm,
+    });
+    expect(asyncRes.status).toBe(202);
+    const asyncStart = (await asyncRes.json()) as { documentId: string };
+
+    // Poll until stage becomes "review" (survives simulated page refresh via GET /api/import/active)
+    let stage = 'reading';
+    let parsedDoc: Record<string, unknown> | null = null;
+    for (let i = 0; i < 40; i += 1) {
+      const statusRes = await app.request(`/api/import/${asyncStart.documentId}/status`, {
+        headers: { cookie },
+      });
+      const statusJson = (await statusRes.json()) as {
+        stage: string;
+        parseResult?: { doc: Record<string, unknown> };
+      };
+      stage = statusJson.stage;
+      if (stage === 'review' && statusJson.parseResult) {
+        parsedDoc = statusJson.parseResult.doc;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(stage).toBe('review');
+    expect(parsedDoc).not.toBeNull();
+
+    const activeRes = await app.request('/api/import/active', { headers: { cookie } });
+    const activeJson = (await activeRes.json()) as {
+      activeJob: { documentId: string; stage: string } | null;
+    };
+    expect(activeJson.activeJob?.documentId).toBe(asyncStart.documentId);
+    expect(activeJson.activeJob?.stage).toBe('review');
+
+    // 2. Confirm-and-build selects "gallery" for a designer and adds provenance claims
+    const buildRes = await app.request(`/api/import/${asyncStart.documentId}/confirm-and-build`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ doc: parsedDoc }),
+    });
+    expect(buildRes.status).toBe(200);
+    const buildJson = (await buildRes.json()) as {
+      portfolio: { id: string; draftDoc: { templateKey: string; claims: Array<{ status: string }> } };
+      autoBuild: { detectedRole: string; templateKey: string };
+    };
+    expect(buildJson.autoBuild.detectedRole).toBe('designer');
+    expect(buildJson.autoBuild.templateKey).toBe('gallery');
+    expect(buildJson.portfolio.draftDoc.templateKey).toBe('gallery');
+    expect(buildJson.portfolio.draftDoc.claims.length).toBeGreaterThan(0);
+
+    // 3. Paste-text fallback & Cancel flow
+    const pasteRes = await app.request('/api/import/text', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: await fs.readFile(path.resolve(process.cwd(), 'fixtures/resumes/02-student-cs.txt'), 'utf-8'),
+      }),
+    });
+    expect(pasteRes.status).toBe(200);
+    const pasteJson = (await pasteRes.json()) as { documentId: string };
+
+    const cancelRes = await app.request(`/api/import/${pasteJson.documentId}/cancel`, {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(cancelRes.status).toBe(200);
+
+    const activeAfterCancel = await app.request('/api/import/active', { headers: { cookie } });
+    const activeAfterJson = (await activeAfterCancel.json()) as { activeJob: unknown };
+    expect(activeAfterJson.activeJob).toBeNull();
 
     await dbCtx.close();
   });

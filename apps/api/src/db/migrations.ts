@@ -70,12 +70,16 @@ CREATE TABLE IF NOT EXISTS source_documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   storage_path TEXT NOT NULL,
+  filename TEXT NOT NULL DEFAULT '',
   kind TEXT NOT NULL,
   sha256 TEXT NOT NULL,
   status TEXT NOT NULL,
+  stage TEXT NOT NULL DEFAULT 'review',
+  progress_pct INTEGER NOT NULL DEFAULT 100,
   parse_result JSONB,
   error TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS integrations (
@@ -239,6 +243,10 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS suspension_reason TEXT;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS email_confirmed_at TIMESTAMPTZ;
 ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS unpublish_reason TEXT;
 ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS unpublished_by_admin_at TIMESTAMPTZ;
+ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS filename TEXT NOT NULL DEFAULT '';
+ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'review';
+ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS progress_pct INTEGER NOT NULL DEFAULT 100;
+ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE INDEX IF NOT EXISTS idx_portfolio_reports_status ON portfolio_reports(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_hash ON auth_tokens(token_hash);

@@ -137,14 +137,46 @@ async function main() {
   await capture(page, '07-templates', 1440, issues);
   await capture(page, '07-templates', 390, issues);
 
-  // Check if Settings is reachable on 390px mobile
-  const mobileSettingsCount = await page.getByRole('button', { name: /Settings/i }).count();
+  // Check if Settings, AI Studio, and Analytics are reachable on 390px mobile (either directly or via More menu)
+  let mobileSettingsCount = await page.getByRole('button', { name: /Settings/i }).count();
+  if (mobileSettingsCount === 0) {
+    const moreBtn = page.getByRole('button', { name: /More workspace pages/i });
+    if ((await moreBtn.count()) > 0) {
+      await moreBtn.click();
+      await page.waitForSelector('role=dialog[name="More navigation options"]', { timeout: 5000 }).catch(() => {});
+      const drawerSettings = await page.getByRole('button', { name: /^Settings$/i }).count();
+      const drawerAi = await page.getByRole('button', { name: /^AI Studio$/i }).count();
+      const drawerAnalytics = await page.getByRole('button', { name: /^Analytics$/i }).count();
+      if (drawerSettings > 0 && drawerAi > 0 && drawerAnalytics > 0) {
+        mobileSettingsCount = drawerSettings;
+      }
+      await page.keyboard.press('Escape');
+    }
+  }
   if (mobileSettingsCount === 0) {
     issues.push({
       screen: 'mobile-navigation',
       width: 390,
       type: 'unreachable_destinations_on_mobile',
       detail: 'Settings, AI Studio, and Analytics are omitted from mobile 5-item bottom bar with no More menu.',
+    });
+  }
+
+  // Zero-admin-leakage check on normal user UI (nav, footer, command palette, source)
+  const adminDomMentions = await page.evaluate(() => {
+    const text = document.body?.innerText ?? '';
+    const hrefs = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
+    return {
+      hasAdminLink: hrefs.some((h) => h.includes('/admin')),
+      hasAdminNavText: /\bAdmin\b/i.test(text),
+    };
+  });
+  if (adminDomMentions.hasAdminLink || adminDomMentions.hasAdminNavText) {
+    issues.push({
+      screen: 'user-ui-admin-leak',
+      width: 390,
+      type: 'admin_exposed_to_normal_user',
+      detail: JSON.stringify(adminDomMentions),
     });
   }
 

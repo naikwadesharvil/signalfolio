@@ -1,0 +1,22 @@
+{
+  "tag": "before",
+  "timeToFirstPageMs": 1008,
+  "timeUploadToPublishedMs": 26116,
+  "consoleErrorCount": 0,
+  "consoleErrors": [],
+  "automatedIssueCount": 2,
+  "issues": [
+    {
+      "screen": "07-templates",
+      "width": 390,
+      "type": "horizontal_overflow",
+      "overflowPx": 5
+    },
+    {
+      "screen": "mobile-navigation",
+      "width": 390,
+      "type": "unreachable_destinations_on_mobile",
+      "detail": "Settings, AI Studio, and Analytics are omitted from mobile 5-item bottom bar with no More menu."
+    }
+  ]
+}

@@ -9,10 +9,12 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  MoreHorizontal,
   Plus,
   Settings,
   Shield,
   Sparkles,
+  X,
 } from 'lucide-react';
 import type { AuthUser, NavDestination } from '../types.js';
 
@@ -66,6 +68,22 @@ export function AppShell({
 }: AppShellProps) {
   const collapsedInit = false;
   const [collapsed, setCollapsed] = useState(collapsedInit);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const primaryMobileNav = NAV_ITEMS.slice(0, 4);
+  const secondaryMobileNav =
+    user.role === 'admin'
+      ? [
+          ...NAV_ITEMS.slice(4),
+          {
+            id: 'admin' as NavDestination,
+            label: 'Admin',
+            shortLabel: 'Admin',
+            shortcut: 'G X',
+            icon: Shield,
+          },
+        ]
+      : NAV_ITEMS.slice(4);
+  const isSecondaryActive = secondaryMobileNav.some((item) => item.id === activeNav);
   const visibleNavItems =
     user.role === 'admin'
       ? [
@@ -118,6 +136,15 @@ export function AppShell({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onNavigate, user.role]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text)]">
@@ -223,11 +250,6 @@ export function AppShell({
             <span className="text-sm font-medium capitalize truncate">
               {headerTitle ?? visibleNavItems.find((i) => i.id === activeNav)?.label ?? 'Workspace'}
             </span>
-            {user.isDemo && (
-              <span className="hidden lg:inline-flex font-mono-data text-[10px] px-2 py-0.5 rounded-full border border-[var(--signal)]/40 text-[var(--signal)] whitespace-nowrap shrink-0">
-                DEMO WORKSPACE
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -267,28 +289,130 @@ export function AppShell({
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6">{children}</main>
       </div>
 
-      {/* Mobile bottom 5-item tab bar */}
+      {/* Mobile drawer for secondary workspaces & account actions */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-40 flex flex-col justify-end">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="More navigation options"
+            className="relative z-10 rounded-t-2xl border-t border-[var(--border-strong)] bg-[var(--surface-1)] px-4 pt-4 pb-20 space-y-3"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+              <div className="min-w-0">
+                <div className="text-xs font-medium truncate">{user.name}</div>
+                <div className="font-mono-data text-[10px] text-[var(--text-muted)] truncate">
+                  @{user.handle} · {user.plan.toUpperCase()}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {secondaryMobileNav.map((item) => {
+                const Icon = item.icon;
+                const active = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate(item.id);
+                    }}
+                    className={`flex items-center gap-2.5 px-3 py-3 rounded-xl border text-left text-xs transition-colors ${
+                      active
+                        ? 'border-[var(--signal)] bg-[var(--surface-2)] text-[var(--signal)] font-medium'
+                        : 'border-[var(--border)] bg-[var(--surface-2)]/60 text-[var(--text)]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenCommandPalette();
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-xs text-[var(--text)]"
+              >
+                <Command className="w-3.5 h-3.5 text-[var(--signal)]" />
+                <span>Quick Search</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onLogout();
+                }}
+                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-xs text-[var(--danger)]"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile bottom 5-item tab bar (4 core + More sheet) */}
       <nav
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface-1)]/95 backdrop-blur-md grid grid-cols-5 h-14"
       >
-        {NAV_ITEMS.slice(0, 5).map((item) => {
+        {primaryMobileNav.map((item) => {
           const Icon = item.icon;
           const active = activeNav === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => onNavigate(item.id)}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onNavigate(item.id);
+              }}
+              aria-label={item.label}
               className={`flex flex-col items-center justify-center gap-0.5 text-[10px] ${
-                active ? 'text-[var(--signal)]' : 'text-[var(--text-muted)]'
+                active ? 'text-[var(--signal)] font-medium' : 'text-[var(--text-muted)]'
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span>{item.shortLabel}</span>
+              <span className="truncate max-w-[60px]">{item.shortLabel}</span>
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+          aria-label="More workspace pages"
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] ${
+            mobileMenuOpen || isSecondaryActive
+              ? 'text-[var(--signal)] font-medium'
+              : 'text-[var(--text-muted)]'
+          }`}
+        >
+          <MoreHorizontal className="w-4 h-4" />
+          <span>More</span>
+        </button>
       </nav>
     </div>
   );

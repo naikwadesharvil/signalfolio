@@ -1121,7 +1121,7 @@ export function EditorPage({
                       id: `cl-${Date.now()}`,
                       section: 'projects',
                       fieldPath: 'projects[0].outcome',
-                      text: 'Unverified metric claim awaiting confirmation',
+                      text: 'Unsupported metric claim awaiting confirmation',
                       status: 'unsupported',
                     },
                   ],

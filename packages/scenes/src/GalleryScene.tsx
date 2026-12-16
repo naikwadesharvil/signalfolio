@@ -98,17 +98,18 @@ export function GalleryScene({
   return (
     <>
       <color attach="background" args={[palette.bg]} />
-      <ambientLight intensity={0.75} />
-      <hemisphereLight args={['#B0C4FF', '#121826', 1.3]} />
-      <directionalLight position={[0, 8, 5]} intensity={2.2} color="#FFFFFF" />
-      <pointLight position={[0, 5, 4]} intensity={2.2} color={palette.accent} />
-      <pointLight position={[0, 3, -5]} intensity={1.5} color={palette.secondary} />
+      <fog attach="fog" args={[palette.bg, 8.5, 17.5]} />
+      <ambientLight intensity={0.85} />
+      <hemisphereLight args={['#B8CCFF', '#121826', 1.4]} />
+      <directionalLight position={[0, 8, 5]} intensity={2.3} color="#FFFFFF" />
+      <pointLight position={[0, 5, 4]} intensity={2.5} color={palette.accent} />
+      <pointLight position={[0, 3, -5]} intensity={1.7} color={palette.secondary} />
 
       <GalleryCamera cameraMode={data.cameraMode} reducedMotion={reducedMotion} />
 
       <instancedMesh ref={starRef} args={[undefined, undefined, starCount]}>
         <tetrahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial color={palette.secondary} transparent opacity={0.32} />
+        <meshBasicMaterial color={palette.secondary} transparent opacity={0.38} />
       </instancedMesh>
 
       {/* Architectural Obsidian Floor */}
@@ -116,7 +117,7 @@ export function GalleryScene({
         <planeGeometry args={[14, 14]} />
         <meshStandardMaterial color="#0D111A" roughness={0.65} metalness={0.25} />
       </mesh>
-      <gridHelper args={[14, 18, palette.secondary, '#1A2233']} position={[0, -0.94, -0.8]} />
+      <gridHelper args={[14, 18, palette.secondary, '#212C42']} position={[0, -0.94, -0.8]} />
 
       {/* Framed Project Monolith Rooms */}
       {layout.frames.map((frame) => {
@@ -147,16 +148,24 @@ export function GalleryScene({
                 metalness={0.28}
               />
             </mesh>
-            {/* Luminous recessed display glass panel */}
+            {/* Luminous recessed display glass panel + subtle architectural mullions */}
             <mesh position={[0, 0.04, 0.08]} scale={lit ? 1.07 : 1}>
               <boxGeometry args={[frame.width * 0.82, frame.height * 0.76, 0.02]} />
               <meshStandardMaterial
-                color="#1E2940"
+                color="#24324E"
                 emissive={lit ? palette.accent : palette.secondary}
-                emissiveIntensity={lit ? 0.32 : 0.14}
-                roughness={0.25}
-                metalness={0.2}
+                emissiveIntensity={lit ? 0.45 : 0.24}
+                roughness={0.24}
+                metalness={0.26}
               />
+            </mesh>
+            <mesh position={[0, frame.height * 0.22, 0.1]} scale={lit ? 1.07 : 1}>
+              <boxGeometry args={[frame.width * 0.68, 0.016, 0.015]} />
+              <meshBasicMaterial color={lit ? palette.accent : palette.secondary} transparent opacity={lit ? 0.9 : 0.55} />
+            </mesh>
+            <mesh position={[0, -frame.height * 0.18, 0.1]} scale={lit ? 1.07 : 1}>
+              <boxGeometry args={[frame.width * 0.52, 0.014, 0.015]} />
+              <meshBasicMaterial color={palette.secondary} transparent opacity={lit ? 0.75 : 0.4} />
             </mesh>
             {/* Crisp edge frame highlight */}
             <mesh scale={lit ? 1.08 : 1.01}>
@@ -165,16 +174,16 @@ export function GalleryScene({
                 wireframe
                 color={lit ? palette.accent : palette.secondary}
                 transparent
-                opacity={lit ? 0.85 : 0.4}
+                opacity={lit ? 0.92 : 0.55}
               />
             </mesh>
-            {/* Signal accent light bar at top & base plinth */}
+            {/* Signal accent light bar at top, base plinth & subtle reflection strip */}
             <mesh position={[0, frame.height / 2 + 0.05, 0.04]}>
               <boxGeometry args={[frame.width * 0.48, 0.03, 0.05]} />
               <meshStandardMaterial
                 color={palette.accent}
                 emissive={palette.accent}
-                emissiveIntensity={lit ? 1.3 : 0.6}
+                emissiveIntensity={lit ? 1.4 : 0.75}
               />
             </mesh>
             <mesh position={[0, -frame.height / 2 - 0.08, 0.05]}>
@@ -182,8 +191,12 @@ export function GalleryScene({
               <meshStandardMaterial
                 color={lit ? palette.accent : palette.secondary}
                 emissive={lit ? palette.accent : palette.secondary}
-                emissiveIntensity={lit ? 1.2 : 0.5}
+                emissiveIntensity={lit ? 1.3 : 0.65}
               />
+            </mesh>
+            <mesh position={[0, -frame.height / 2 - 0.115, 0.34]}>
+              <boxGeometry args={[frame.width * 0.9, 0.01, 0.32]} />
+              <meshBasicMaterial color={lit ? palette.accent : palette.secondary} transparent opacity={lit ? 0.25 : 0.12} />
             </mesh>
           </group>
         );

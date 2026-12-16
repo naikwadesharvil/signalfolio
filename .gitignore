@@ -26,4 +26,6 @@ screenshots/
 !docs/reports/polish/**/*.png
 !docs/reports/admin/**
 !docs/reports/admin/**/*.png
+!docs/reports/review/**
+!docs/reports/review/**/*.png
 *.log

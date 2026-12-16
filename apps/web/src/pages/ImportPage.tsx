@@ -1322,7 +1322,7 @@ export function ImportPage({
               <h2 className="text-sm font-medium">GitHub Repository Import</h2>
             </div>
             <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
-              Read-only · Mocked gracefully when offline or without OAuth token
+              Read-only · Automatically uses sample repositories when offline
             </span>
           </div>
 

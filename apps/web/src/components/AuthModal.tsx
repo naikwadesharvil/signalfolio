@@ -387,7 +387,7 @@ export function AuthModal({
               ← Back to sign in
             </button>
           )}
-          <span>GitHub: {githubConfigured ? 'Ready' : 'Mock mode'}</span>
+          <span>GitHub: {githubConfigured ? 'Connected' : 'Sample preview'}</span>
         </div>
       </div>
     </div>

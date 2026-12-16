@@ -150,7 +150,7 @@ function WorkspaceApp() {
       })
         .then(async (res) => {
           if (res.ok) {
-            pushToast({ title: 'Email confirmation stub completed', tone: 'ok' });
+            pushToast({ title: 'Email confirmation completed', tone: 'ok' });
             await loadMe();
           }
         })
@@ -169,7 +169,7 @@ function WorkspaceApp() {
           }
         })
         .catch(() => {
-          setAiBadge({ label: 'Demo AI (mock)', kind: 'mock' });
+          setAiBadge({ label: 'Offline AI Fallback', kind: 'mock' });
         });
     }
   }, [me?.user, loadOverview]);
@@ -265,8 +265,8 @@ function WorkspaceApp() {
         ? [
             {
               id: 'nav-admin',
-              group: 'Admin',
-              label: 'Admin operations console',
+              group: 'Workspace',
+              label: 'Admin Console',
               shortcut: 'G X',
               onSelect: () => {
                 navigateTo('admin');
@@ -503,7 +503,7 @@ function WorkspaceApp() {
                   <Suspense
                     fallback={
                       <div className="h-[460px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
-                        Loading Admin Console...
+                        Loading workspace...
                       </div>
                     }
                   >

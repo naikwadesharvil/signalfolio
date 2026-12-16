@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { EmptyState, useToast } from '@signalfolio/ui';
+import { TemplateMiniaturePreview } from '../components/TemplateMiniaturePreview.js';
 import type { OverviewPayload } from '../types.js';
 
 interface TemplateCatalogItem {
@@ -185,9 +186,9 @@ export function TemplatesPage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="hairline-card rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
+    <div className="space-y-6 min-w-0">
+      <div className="hairline-card rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 min-w-0">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">
             3D Templates &amp; Scene Studio
           </h1>
@@ -196,13 +197,13 @@ export function TemplatesPage({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 w-full lg:w-auto">
           {portfolios.length > 0 && (
             <select
               aria-label="Target portfolio"
               value={activePortfolio?.id ?? ''}
               onChange={(e) => setTargetPortfolioId(e.target.value)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs"
+              className="w-full sm:w-auto max-w-full min-w-0 truncate rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs"
             >
               {portfolios.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -292,6 +293,7 @@ export function TemplatesPage({
                   : 'hover:border-[var(--border-strong)]'
               }`}
             >
+              <TemplateMiniaturePreview templateKey={tpl.key} className="h-24" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-2 min-w-0">
                   <Box className="w-4 h-4 text-[var(--signal)] shrink-0" />

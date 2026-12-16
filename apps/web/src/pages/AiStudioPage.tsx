@@ -184,7 +184,7 @@ export function AiStudioPage({
       setImproveResult({ runId: json.runId, ...json.result });
       if (json.result.usage?.fallbackUsed) {
         pushToast({
-          title: 'Fell back to Demo AI (mock)',
+          title: 'Used offline AI fallback',
           description: 'Local Ollama request timed out or returned invalid schema; grounded fallback used.',
           tone: 'warn',
         });
@@ -422,7 +422,7 @@ export function AiStudioPage({
                 {statusData.status.displayLabel ??
                   (statusData.status.active === 'ollama'
                     ? `Local AI: ${statusData.status.ollamaModel ?? 'llama3.2'}`
-                    : 'Demo AI (mock)')}
+                    : 'Offline Fallback AI')}
               </div>
             </div>
             <div

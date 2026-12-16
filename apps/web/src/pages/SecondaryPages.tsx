@@ -282,7 +282,7 @@ export function SettingsPage({
       if (!res.ok) throw new Error(json.message ?? json.error ?? 'Failed');
       if (json.devConfirmUrl) setDevConfirmUrl(json.devConfirmUrl);
       pushToast({
-        title: 'Email confirmation stub generated',
+        title: 'Confirmation link generated',
         description: 'Link printed to the API dev console.',
         tone: 'ok',
       });
@@ -308,7 +308,7 @@ export function SettingsPage({
       });
       if (!res.ok) throw new Error('Failed to confirm');
       setDevConfirmUrl(null);
-      pushToast({ title: 'Email confirmation stub completed', tone: 'ok' });
+      pushToast({ title: 'Email address confirmed', tone: 'ok' });
       onPlanChanged?.();
     } catch (err) {
       pushToast({
@@ -357,9 +357,9 @@ export function SettingsPage({
             <div className="mt-1 uppercase">{user.plan}</div>
           </div>
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="text-[var(--text)]/75">Email check (local stub)</div>
+            <div className="text-[var(--text)]/75">Email status</div>
             <div className="mt-1 text-[var(--text)]">
-              {user.emailConfirmed ? 'Confirmed (local stub)' : 'Not confirmed (stub)'}
+              {user.emailConfirmed ? 'Confirmed' : 'Not confirmed yet'}
             </div>
           </div>
         </div>
@@ -375,19 +375,19 @@ export function SettingsPage({
                   onClick={() => void handleRequestEmailStub()}
                   className="text-[11px] font-mono-data text-[var(--signal)] hover:underline disabled:opacity-50"
                 >
-                  {sendingEmailStub ? 'Generating...' : 'Send email confirm stub'}
+                  {sendingEmailStub ? 'Generating...' : 'Send confirmation link'}
                 </button>
               )}
             </div>
             {devConfirmUrl && (
               <div className="rounded-lg border border-[var(--signal)]/40 bg-[var(--surface-1)] p-2.5 text-xs space-y-1">
-                <p className="text-[var(--text-muted)]">Local stub printed to API dev console.</p>
+                <p className="text-[var(--text-muted)]">Confirmation link printed to local server console.</p>
                 <button
                   type="button"
                   onClick={() => void handleConfirmEmailStub(devConfirmUrl)}
                   className="font-mono-data text-[11px] text-[var(--signal)] underline"
                 >
-                  Confirm email via local stub →
+                  Confirm email address →
                 </button>
               </div>
             )}

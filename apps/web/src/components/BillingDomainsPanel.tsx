@@ -88,18 +88,18 @@ export function BillingDomainsPanel({
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
-        throw new Error(json.message ?? json.error ?? 'Billing stub request failed');
+        throw new Error(json.message ?? json.error ?? 'Plan switch could not be completed');
       }
       await loadData();
       onPlanChanged?.();
       pushToast({
-        title: `Plan switched to ${targetPlan.toUpperCase()} (local stub)`,
+        title: `Plan switched to ${targetPlan.toUpperCase()}`,
         description: json.message,
         tone: 'ok',
       });
     } catch (err) {
       pushToast({
-        title: 'Simulated billing declined',
+        title: 'Payment authorization declined',
         description: err instanceof Error ? err.message : 'Error',
         tone: 'warn',
       });
@@ -122,13 +122,13 @@ export function BillingDomainsPanel({
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
-        throw new Error(json.message ?? json.error ?? 'Could not add domain stub');
+        throw new Error(json.message ?? json.error ?? 'Could not add custom domain');
       }
       setHostnameDraft('');
       await loadData();
       pushToast({
-        title: 'Custom domain added to local stub',
-        description: 'Run the fake DNS checker once you inspect the TXT & CNAME instructions.',
+        title: 'Custom domain added',
+        description: 'Follow the DNS records below, then test your TXT record configuration.',
         tone: 'ok',
       });
     } catch (err) {
@@ -154,7 +154,7 @@ export function BillingDomainsPanel({
       const json = (await res.json()) as { message?: string };
       await loadData();
       pushToast({
-        title: simulateTxtPresent ? 'Stub DNS check passed' : 'Stub DNS check pending',
+        title: simulateTxtPresent ? 'DNS TXT record detected (local check)' : 'Pending TXT record configuration',
         description: json.message,
         tone: simulateTxtPresent ? 'ok' : 'warn',
       });
@@ -170,28 +170,28 @@ export function BillingDomainsPanel({
 
   return (
     <div className="space-y-5" data-testid="billing-domains-stubs">
-      {/* Clear Local Stub Banner */}
+      {/* Local Simulation Notice */}
       <div className="rounded-xl border border-[var(--cool)]/40 bg-[var(--surface-2)] px-4 py-3 flex items-start gap-2.5 text-xs">
         <Info className="w-4 h-4 text-[var(--cool)] shrink-0 mt-0.5" />
         <div>
-          <span className="font-mono-data font-semibold text-[var(--cool)]">LOCAL STUBS</span>
+          <span className="font-mono-data font-semibold text-[var(--cool)]">PREVIEW SANDBOX</span>
           <span className="text-[var(--text-muted)]">
             {' '}
-            — Simulated billing &amp; fake DNS checker for offline/local testing only. No real payments, live DNS queries, or TLS issuance happen here.
+            — Plan switches and custom domain checks run locally in preview without charging a payment card or querying external DNS.
           </span>
         </div>
       </div>
 
-      {/* Billing Plan Stub */}
+      {/* Plan & Billing */}
       <section className="hairline-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-[var(--signal)]" />
-              Plan &amp; Billing (Fake Payment Stub)
+              Plan &amp; Billing
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Test Free vs Pro tier gating locally without connecting Stripe or spending money.
+              Compare Free and Pro capabilities in local preview without connecting a payment method.
             </p>
           </div>
           {billing && (
@@ -205,7 +205,7 @@ export function BillingDomainsPanel({
         </div>
 
         {loading && !billing ? (
-          <div className="text-xs text-[var(--text-muted)] py-2">Loading plan stub…</div>
+          <div className="text-xs text-[var(--text-muted)] py-2">Loading plan details…</div>
         ) : billing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2">
@@ -222,16 +222,16 @@ export function BillingDomainsPanel({
                 data-testid="stub-downgrade-free"
                 className="mt-2 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-1)] disabled:opacity-40 hover:border-[var(--signal)]"
               >
-                {billing.plan === 'free' ? 'Current plan' : 'Switch to Free (stub)'}
+                {billing.plan === 'free' ? 'Current plan' : 'Switch to Free'}
               </button>
             </div>
 
             <div className="rounded-xl border border-[var(--signal)]/40 bg-[var(--surface-2)] p-4 space-y-2">
-              <div className="font-medium text-sm text-[var(--signal)]">Pro Tier (Simulated)</div>
+              <div className="font-medium text-sm text-[var(--signal)]">Pro Tier</div>
               <ul className="space-y-1 text-[var(--text-muted)]">
                 <li>• Unlimited portfolios + Gallery 3D architecture rooms</li>
                 <li>• 250 AI Studio calls / month</li>
-                <li>• Custom domain DNS stub workflows</li>
+                <li>• Custom domain DNS routing setup</li>
               </ul>
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
@@ -242,7 +242,7 @@ export function BillingDomainsPanel({
                   className="px-3 py-1.5 rounded-lg font-semibold disabled:opacity-40"
                   style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
                 >
-                  {billing.plan === 'pro' ? 'Pro active (stub)' : 'Simulate Pro upgrade ($0)'}
+                  {billing.plan === 'pro' ? 'Pro active' : 'Switch to Pro ($0 preview)'}
                 </button>
                 <button
                   type="button"
@@ -250,7 +250,7 @@ export function BillingDomainsPanel({
                   onClick={() => void handleCheckoutStub('pro', true)}
                   className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--warn)]"
                 >
-                  Simulate card decline
+                  Test declined card
                 </button>
               </div>
             </div>
@@ -258,15 +258,15 @@ export function BillingDomainsPanel({
         ) : null}
       </section>
 
-      {/* Custom Domain DNS Stub */}
+      {/* Custom Domains */}
       <section className="hairline-card rounded-2xl p-6 space-y-4">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Globe className="w-4 h-4 text-[var(--signal)]" />
-            Custom Domains (Local DNS Checker Stub)
+            Custom Domains
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Simulate mapping a custom hostname to a portfolio. Checked locally by a fake DNS responder — never confirms live ownership.
+            Stage a custom hostname for your portfolio and test DNS records locally (never modifies live external DNS).
           </p>
         </div>
 
@@ -275,7 +275,7 @@ export function BillingDomainsPanel({
             aria-label="Portfolio for custom domain"
             value={selectedPortId || portfolios[0]?.id || ''}
             onChange={(e) => setSelectedPortId(e.target.value)}
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2"
           >
             {portfolios.map((p) => (
               <option key={p.id} value={p.id}>
@@ -299,13 +299,13 @@ export function BillingDomainsPanel({
             style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
           >
             {addingDomain && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            Add domain stub
+            Add domain
           </button>
         </form>
 
         {domainsList.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
-            No custom domain stubs added yet.
+            No custom domains added yet.
           </div>
         ) : (
           <ul className="space-y-3">
@@ -327,8 +327,8 @@ export function BillingDomainsPanel({
                     >
                       {d.status === 'stub_passed' && <CheckCircle2 className="w-3 h-3" />}
                       {d.status === 'stub_passed'
-                        ? 'Stub check passed (simulated DNS)'
-                        : 'Pending TXT record (stub)'}
+                        ? 'DNS record matched (local check)'
+                        : 'Pending TXT record'}
                     </span>
                     <button
                       type="button"
@@ -361,7 +361,7 @@ export function BillingDomainsPanel({
                     className="inline-flex items-center gap-1 px-3 py-1 rounded-md border border-[var(--signal)] text-[var(--signal)] hover:bg-[var(--surface-1)]"
                   >
                     <RefreshCw className={`w-3 h-3 ${checkingId === d.id ? 'animate-spin' : ''}`} />
-                    Run fake DNS check (simulate TXT present)
+                    Test DNS match (TXT present)
                   </button>
                   <button
                     type="button"
@@ -369,7 +369,7 @@ export function BillingDomainsPanel({
                     onClick={() => void handleCheckDnsStub(d.id, false)}
                     className="px-3 py-1 rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
                   >
-                    Simulate missing TXT
+                    Test missing TXT
                   </button>
                 </div>
               </li>

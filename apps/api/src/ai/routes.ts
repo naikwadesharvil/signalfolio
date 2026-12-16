@@ -117,9 +117,9 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const adapters = [
       {
         id: 'mock',
-        label: 'Demo AI (mock)',
+        label: 'Offline Fallback AI',
         state: status.active === 'mock' ? 'active' : 'standby',
-        detail: 'Deterministic offline fallback when Ollama is unreachable or during unit tests.',
+        detail: 'Deterministic offline fallback when Local AI is unavailable.',
       },
       {
         id: 'ollama',

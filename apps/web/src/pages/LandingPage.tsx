@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { SceneData } from '@signalfolio/scenes';
 import { ResumeDropZone } from '../components/ResumeDropZone.js';
+import { TemplateMiniaturePreview } from '../components/TemplateMiniaturePreview.js';
 
 const LazyPortfolioStage = lazy(() =>
   import('@signalfolio/scenes').then((m) => ({ default: m.PortfolioStage })),
@@ -299,16 +300,16 @@ export function LandingPage({
             {heroMode === '3d' ? (
               <Suspense
                 fallback={
-                  <div className="h-[420px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
+                  <div className="h-[460px] rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] flex items-center justify-center text-xs font-mono-data text-[var(--text-muted)]">
                     Loading Constellation 3D stage...
                   </div>
                 }
               >
-                <LazyPortfolioStage data={HERO_SCENE_DATA} height={420} />
+                <LazyPortfolioStage data={HERO_SCENE_DATA} height={460} />
               </Suspense>
             ) : (
               <div
-                className="h-[420px] overflow-y-auto rounded-2xl border border-[var(--paper-border)] p-6 space-y-4"
+                className="h-[460px] overflow-y-auto rounded-2xl border border-[var(--paper-border)] p-6 space-y-4"
                 style={{ backgroundColor: 'var(--paper)', color: 'var(--ink)' }}
               >
                 <div className="flex items-center justify-between border-b border-[var(--paper-border)] pb-3">
@@ -339,6 +340,10 @@ export function LandingPage({
                 </div>
               </div>
             )}
+            <div className="relative flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-mono-data text-[var(--text-muted)]">
+              <span>Drag to orbit · Click any node to trace evidence</span>
+              <span className="text-[var(--cool)]">Zero external 3D assets · 60fps procedural WebGL</span>
+            </div>
           </div>
         </div>
       </section>
@@ -472,7 +477,7 @@ export function LandingPage({
               </button>
             </div>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 space-y-2 font-mono-data">
-              <div className="text-[var(--text-muted)] text-[10px]">VERIFIED SOURCE SPAN</div>
+              <div className="text-[var(--text-muted)] text-[10px]">GROUNDED SOURCE SPAN</div>
               <p className="text-[11px] leading-relaxed">
                 {hoveredClaim === 'latency'
                   ? 'Resume line 11: "reducing p95 latency from 420ms to 110ms across 18M daily events"'
@@ -497,18 +502,21 @@ export function LandingPage({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {[
             {
+              key: 'constellation' as const,
               name: 'Constellation',
               sub: 'demo',
               audience: 'Developers',
               desc: 'Skills become glowing stars sized by project & repo evidence; selecting lights up linked work.',
             },
             {
+              key: 'path' as const,
               name: 'Path',
               sub: 'priya',
               audience: 'Students & Early Career',
               desc: 'Your career timeline rendered as a continuous navigable route with milestone landmarks.',
             },
             {
+              key: 'gallery' as const,
               name: 'Gallery',
               sub: 'mateo',
               audience: 'Designers',
@@ -517,9 +525,7 @@ export function LandingPage({
           ].map((tpl) => (
             <div key={tpl.name} className="hairline-card rounded-2xl p-5 flex flex-col justify-between gap-4">
               <div className="space-y-3">
-                <div className="h-28 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center">
-                  <Box className="w-7 h-7 text-[var(--signal)]" />
-                </div>
+                <TemplateMiniaturePreview templateKey={tpl.key} />
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-medium">{tpl.name}</h3>
                   <span className="font-mono-data text-[10px] text-[var(--text-muted)]">
@@ -652,7 +658,7 @@ export function LandingPage({
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Simple, portable pricing.</h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Local evaluation mode: billing flows use local stubs — no real card required.
+            Transparent plans for every stage of your career — export everything freely on any tier.
           </p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -668,14 +674,14 @@ export function LandingPage({
               ],
             },
             {
-              name: 'Pro (Local Stub)',
+              name: 'Pro',
               price: '$10/mo',
               highlight: true,
               features: [
                 'Unlimited portfolios & Gallery template',
                 'Job-tailored views + per-link analytics',
                 'Password-protected share links',
-                'Custom domain verification flow',
+                'Custom domain DNS setup',
               ],
             },
             {

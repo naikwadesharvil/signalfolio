@@ -67,7 +67,7 @@ export function ClaimsLedgerPanel({
       ) : (
         <div className="rounded-lg border border-[var(--ok)]/30 bg-[var(--surface-2)] p-2.5 flex items-center gap-2 text-[11px] text-[var(--ok)]">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>All AI-generated copy is verified or confirmed.</span>
+          <span>All AI-generated copy is grounded in your source profile or confirmed.</span>
         </div>
       )}
 

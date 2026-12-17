@@ -11,6 +11,7 @@ import { isWebGLAvailable, useAutoQualityTier, usePrefersReducedMotion } from '.
 import { ConstellationScene } from './ConstellationScene.js';
 import { PathScene } from './PathScene.js';
 import { GalleryScene } from './GalleryScene.js';
+import { CinematicHeroCanvas } from './CinematicHeroCanvas.js';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -174,7 +175,19 @@ export function PortfolioStage({
       }}
     >
       <SceneErrorBoundary fallback={fallbackView}>
-        {webglReady ? (
+        {data.templateKey === 'cinematic' ? (
+          <CinematicHeroCanvas
+            name={data.name}
+            headline={data.headline}
+            accentColor={data.cinematic?.accentColor ?? '#FF7A3D'}
+            structColor={data.cinematic?.structColor ?? '#E5342D'}
+            portrait={data.portrait ?? null}
+            heroTreatment={data.cinematic?.heroTreatment ?? 'photo-particles'}
+            tier={effectiveTier}
+            reducedMotion={reducedMotion}
+            onDowngradeTier={handleDowngrade}
+          />
+        ) : webglReady ? (
           <Canvas
             dpr={[1, dprCap]}
             camera={{ position: [0, 1.8, 6.2], fov: 46 }}

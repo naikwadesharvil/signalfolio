@@ -8,3 +8,5 @@ export const RENDERER_INFO = {
 export * from './security.js';
 export * from './seo.js';
 export * from './render-html.js';
+export * from './cinematic-helpers.js';
+export * from './render-cinematic.js';

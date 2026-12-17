@@ -62,7 +62,7 @@ function chooseAvailableTemplate(
 ): TemplateKey {
   if (!allowedTemplates) return recommended;
   if (allowedTemplates[recommended] !== false) return recommended;
-  const fallbackOrder: TemplateKey[] = ['constellation', 'path', 'gallery'];
+  const fallbackOrder: TemplateKey[] = ['cinematic', 'constellation', 'path', 'gallery'];
   for (const key of fallbackOrder) {
     if (allowedTemplates[key] !== false) return key;
   }
@@ -83,10 +83,10 @@ export async function buildPortfolioDraftFromProfile(
   const rawTemplate = recommendTemplateForRole(detectedRole);
   const templateKey = chooseAvailableTemplate(rawTemplate, opts.allowedTemplates);
   const roleReasonMap: Record<DetectedCandidateRole, string> = {
-    developer: 'Detected software/systems profile -> Constellation 3D skill-to-project graph.',
-    designer: 'Detected product/visual design profile -> Gallery 3D exhibition layout.',
-    student: 'Detected student/early-career profile -> Path 3D timeline route.',
-    career_changer: 'Detected career-transition profile -> Path 3D progression route.',
+    developer: 'Detected software/systems profile -> Cinematic flagship showcase with interactive particle hero.',
+    designer: 'Detected product/visual design profile -> Cinematic asymmetric work plates & case studies.',
+    student: 'Detected student/early-career profile -> Cinematic narrative spotlight & clean recruiter layout.',
+    career_changer: 'Detected career-transition profile -> Cinematic flagship portfolio with clear progression.',
   };
 
   const corpus = buildEvidenceCorpus(profile, opts.rawText);

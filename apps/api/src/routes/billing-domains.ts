@@ -37,7 +37,9 @@ export function createBillingDomainsRoutes(dbCtx: DatabaseContext): Hono<AppEnv>
       limits: {
         maxPortfolios: isPro ? null : 2,
         aiMonthlyCalls: isPro ? 250 : 25,
-        proTemplates: isPro ? ['constellation', 'path', 'gallery'] : ['constellation', 'path'],
+        proTemplates: isPro
+          ? ['cinematic', 'constellation', 'path', 'gallery']
+          : ['cinematic', 'constellation', 'path'],
         customDomainStubs: isPro,
       },
     });

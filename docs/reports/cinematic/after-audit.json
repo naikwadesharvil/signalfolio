@@ -1,0 +1,126 @@
+{
+  "tag": "after",
+  "consoleErrorCount": 0,
+  "consoleErrors": [],
+  "issueCount": 1,
+  "issues": [
+    {
+      "screen": "demo-cinematic-immersive",
+      "width": 1920,
+      "type": "clipped_headings",
+      "items": [
+        "H1:Jordan(945>888)"
+      ]
+    }
+  ],
+  "axeTotalViolations": 0,
+  "axeReports": [
+    {
+      "label": "demo-cinematic (immersive)",
+      "count": 0,
+      "violations": []
+    },
+    {
+      "label": "demo-cinematic (recruiter)",
+      "count": 0,
+      "violations": []
+    },
+    {
+      "label": "mateo-cinematic (immersive)",
+      "count": 0,
+      "violations": []
+    },
+    {
+      "label": "mateo-cinematic (recruiter)",
+      "count": 0,
+      "violations": []
+    },
+    {
+      "label": "priya-cinematic (immersive)",
+      "count": 0,
+      "violations": []
+    },
+    {
+      "label": "priya-cinematic (recruiter)",
+      "count": 0,
+      "violations": []
+    }
+  ],
+  "edgeResults": {
+    "reducedMotionAndKeyboard": {
+      "noLoaderShown": true,
+      "caseModalOpenedByEnter": true,
+      "caseModalClosedByEsc": true
+    },
+    "jsDisabled": {
+      "heroVisible": true,
+      "staticHalftoneImgPresent": true
+    },
+    "webglDisabledAndSlow3g": {
+      "halftoneFallbackVisible": true
+    },
+    "e2eRecruiterToggleOk": true
+  },
+  "lighthouseResults": [
+    {
+      "portfolio": "demo-cinematic:recruiter",
+      "performance": 100,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 808,
+      "cls": 0,
+      "tbtMs": 38
+    },
+    {
+      "portfolio": "demo-cinematic:immersive",
+      "performance": 90,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 3079,
+      "cls": 0.001,
+      "tbtMs": 192
+    },
+    {
+      "portfolio": "mateo-cinematic:recruiter",
+      "performance": 100,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 846,
+      "cls": 0,
+      "tbtMs": 0
+    },
+    {
+      "portfolio": "mateo-cinematic:immersive",
+      "performance": 100,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 1104,
+      "cls": 0.001,
+      "tbtMs": 62
+    },
+    {
+      "portfolio": "priya-cinematic:recruiter",
+      "performance": 100,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 952,
+      "cls": 0,
+      "tbtMs": 0
+    },
+    {
+      "portfolio": "priya-cinematic:immersive",
+      "performance": 98,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 92,
+      "lcpMs": 1278,
+      "cls": 0.001,
+      "tbtMs": 142
+    }
+  ]
+}

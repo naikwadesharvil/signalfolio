@@ -32,6 +32,7 @@ export interface CapabilitiesPayload {
     signupsEnabled: boolean;
     aiEnabled: boolean;
     enabledTemplates: {
+      cinematic?: boolean;
       constellation: boolean;
       path: boolean;
       gallery: boolean;

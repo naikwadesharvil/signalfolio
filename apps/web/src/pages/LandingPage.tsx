@@ -498,8 +498,15 @@ export function LandingPage({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[
+            {
+              key: 'cinematic' as const,
+              name: 'Cinematic',
+              sub: 'demo-cinematic',
+              audience: 'Flagship · All Roles',
+              desc: 'Particle portrait hero, silver-gradient display typography, generative work plates, and playable Breakout.',
+            },
             {
               key: 'constellation' as const,
               name: 'Constellation',

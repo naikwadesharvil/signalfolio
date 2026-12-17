@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
+import { CINEMATIC_ACCENT_PAIRS, renderPortfolioHtml } from '@signalfolio/renderer';
 import { EmptyState, useToast } from '@signalfolio/ui';
 import { TemplateMiniaturePreview } from '../components/TemplateMiniaturePreview.js';
 import type { OverviewPayload } from '../types.js';
@@ -25,12 +26,21 @@ interface TemplateCatalogItem {
   key: TemplateKey;
   name: string;
   intensity: 'Light 3D' | 'Standard 3D' | 'Cinematic 3D';
-  audience: 'Students & Early Career' | 'Developers' | 'Designers';
+  audience: 'All Roles & Creators' | 'Students & Early Career' | 'Developers' | 'Designers';
   summary: string;
   highlights: string[];
 }
 
 const TEMPLATE_CATALOG: TemplateCatalogItem[] = [
+  {
+    key: 'cinematic',
+    name: 'Cinematic',
+    intensity: 'Cinematic 3D',
+    audience: 'All Roles & Creators',
+    summary:
+      'Dark obsidian showcase with WebGL2 portrait or name particle field, silver-gradient display typography, generative work plates, and playable Breakout.',
+    highlights: ['30k/10k WebGL2 particle hero', 'Generative project plates + case studies', 'Self-hosted fonts + Recruiter fallback'],
+  },
   {
     key: 'constellation',
     name: 'Constellation',
@@ -85,7 +95,7 @@ export function TemplatesPage({
     portfolios.find((p) => p.id === targetPortfolioId) ?? portfolios[0] ?? null;
 
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateKey>(
-    activePortfolio?.draftDoc.templateKey ?? 'constellation',
+    activePortfolio?.draftDoc.templateKey ?? 'cinematic',
   );
   const [palette, setPalette] = useState<PalettePreset>(
     activePortfolio?.draftDoc.palette ?? 'signal-lime',
@@ -116,6 +126,8 @@ export function TemplatesPage({
 
   const sceneData = useMemo<SceneData | null>(() => {
     if (!profile) return null;
+    const accentSpec =
+      CINEMATIC_ACCENT_PAIRS[activePortfolio?.draftDoc.cinematic?.accentPair ?? 'red-orange'];
     return {
       templateKey: selectedTemplate,
       palette,
@@ -124,6 +136,12 @@ export function TemplatesPage({
       cameraMode,
       name: profile.basics.name,
       headline: profile.basics.headline,
+      portrait: profile.basics.portrait ?? null,
+      cinematic: {
+        structColor: accentSpec.struct,
+        accentColor: accentSpec.accent,
+        heroTreatment: activePortfolio?.draftDoc.cinematic?.heroTreatment ?? 'photo-particles',
+      },
       projects: profile.projects.map((p) => ({
         id: p.id,
         name: p.name,
@@ -144,7 +162,16 @@ export function TemplatesPage({
         evidenceIds: s.evidenceIds,
       })),
     };
-  }, [profile, selectedTemplate, palette, density, motionIntensity, cameraMode]);
+  }, [
+    profile,
+    selectedTemplate,
+    palette,
+    density,
+    motionIntensity,
+    cameraMode,
+    activePortfolio?.draftDoc.cinematic?.accentPair,
+    activePortfolio?.draftDoc.cinematic?.heroTreatment,
+  ]);
 
   async function handleApply() {
     if (!activePortfolio) return;
@@ -243,7 +270,7 @@ export function TemplatesPage({
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[var(--text-muted)] mr-1">Role:</span>
-          {['All', 'Developers', 'Students & Early Career', 'Designers'].map((aud) => (
+          {['All', 'All Roles & Creators', 'Developers', 'Students & Early Career', 'Designers'].map((aud) => (
             <button
               key={aud}
               type="button"
@@ -278,7 +305,7 @@ export function TemplatesPage({
       </div>
 
       {/* Template Picker Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {filteredTemplates.map((tpl) => {
           const active = selectedTemplate === tpl.key;
           return (
@@ -366,9 +393,34 @@ export function TemplatesPage({
               />
             </div>
           ) : previewKind === '3d' ? (
-            <div className="p-4 bg-[#07080B]" data-testid="live-template-stage">
-              <PortfolioStage data={sceneData} qualitySetting="auto" height={380} />
-            </div>
+            selectedTemplate === 'cinematic' && activePortfolio && profile ? (
+              <div className="bg-[#050506]" data-testid="live-template-stage">
+                <iframe
+                  title="Cinematic live preview"
+                  srcDoc={renderPortfolioHtml({
+                    profile,
+                    portfolio: {
+                      ...activePortfolio.draftDoc,
+                      templateKey: 'cinematic',
+                      palette,
+                      density,
+                      motionIntensity,
+                      cameraMode,
+                    },
+                    canonicalUrl: `http://${activePortfolio.subdomain}.localhost:5173`,
+                    mode: 'immersive',
+                    cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
+                    gameScriptUrl: '/sf-scene/sf-game.js',
+                    fontBaseUrl: '/sf-fonts',
+                  })}
+                  className="w-full h-[460px] bg-[#050506]"
+                />
+              </div>
+            ) : (
+              <div className="p-4 bg-[#07080B]" data-testid="live-template-stage">
+                <PortfolioStage data={sceneData} qualitySetting="auto" height={380} />
+              </div>
+            )
           ) : (
             <div
               className="p-6 space-y-4"

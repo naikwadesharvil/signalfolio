@@ -17,13 +17,42 @@ export function TemplateMiniaturePreview({
         className="absolute inset-0 pointer-events-none opacity-45"
         style={{
           background:
-            templateKey === 'constellation'
-              ? 'radial-gradient(circle at 52% 48%, rgba(198,242,78,0.14), rgba(124,156,255,0.08) 48%, transparent 75%)'
-              : templateKey === 'path'
-                ? 'radial-gradient(circle at 50% 60%, rgba(124,156,255,0.16), rgba(198,242,78,0.08) 52%, transparent 78%)'
-                : 'radial-gradient(circle at 50% 45%, rgba(198,242,78,0.13), rgba(124,156,255,0.09) 55%, transparent 80%)',
+            templateKey === 'cinematic'
+              ? 'radial-gradient(ellipse 65% 55% at 50% 10%, rgba(255,255,255,0.14), rgba(229,52,45,0.08) 55%, transparent 80%)'
+              : templateKey === 'constellation'
+                ? 'radial-gradient(circle at 52% 48%, rgba(198,242,78,0.14), rgba(124,156,255,0.08) 48%, transparent 75%)'
+                : templateKey === 'path'
+                  ? 'radial-gradient(circle at 50% 60%, rgba(124,156,255,0.16), rgba(198,242,78,0.08) 52%, transparent 78%)'
+                  : 'radial-gradient(circle at 50% 45%, rgba(198,242,78,0.13), rgba(124,156,255,0.09) 55%, transparent 80%)',
         }}
       />
+
+      {templateKey === 'cinematic' && (
+        <svg viewBox="0 0 280 112" className="relative z-10 w-full h-full">
+          {/* Hairline frame & structural red scroll progress bar */}
+          <line x1="18" y1="16" x2="262" y2="16" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+          <line x1="18" y1="16" x2="132" y2="16" stroke="#E5342D" strokeWidth="2" />
+          {/* Halftone silhouette particles on right */}
+          {[
+            [188, 34, 2.1], [198, 32, 2.4], [208, 35, 2.0], [182, 42, 2.3], [192, 41, 2.8],
+            [202, 41, 2.7], [212, 43, 2.1], [186, 51, 2.4], [196, 50, 2.9], [206, 51, 2.5],
+            [176, 62, 1.8], [188, 61, 2.5], [198, 60, 2.7], [208, 61, 2.3], [218, 63, 1.7],
+            [168, 74, 1.9], [180, 72, 2.5], [192, 71, 2.8], [204, 71, 2.6], [216, 73, 2.0],
+            [226, 76, 1.5], [174, 84, 1.8], [186, 83, 2.4], [198, 82, 2.6], [210, 83, 2.2],
+          ].map(([cx, cy, r], i) => (
+            <circle key={i} cx={cx} cy={cy} r={r} fill="#F4F4F5" fillOpacity={0.35 + (i % 4) * 0.16} />
+          ))}
+          {/* Star-dust sparks */}
+          <circle cx="48" cy="34" r="1.4" fill="#FF7A3D" />
+          <circle cx="242" cy="48" r="1.5" fill="#FF7A3D" />
+          <circle cx="152" cy="28" r="1.2" fill="#8C8C95" />
+          {/* Silver hero wordmark silhouette */}
+          <rect x="20" y="54" width="118" height="20" rx="2" fill="#F4F4F5" fillOpacity="0.9" />
+          <rect x="20" y="79" width="76" height="6" rx="1" fill="#8C8C95" fillOpacity="0.6" />
+          <rect x="20" y="90" width="44" height="10" rx="1.5" fill="#FF7A3D" />
+          <rect x="69" y="90" width="44" height="10" rx="1.5" fill="#131316" stroke="rgba(255,255,255,0.2)" />
+        </svg>
+      )}
 
       {templateKey === 'constellation' && (
         <svg viewBox="0 0 280 112" className="relative z-10 w-full h-full">

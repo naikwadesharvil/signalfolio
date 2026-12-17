@@ -1,6 +1,6 @@
 export type QualityTier = 'high' | 'medium' | 'low';
 export type QualitySetting = 'auto' | QualityTier;
-export type SceneTemplateKey = 'constellation' | 'path' | 'gallery';
+export type SceneTemplateKey = 'cinematic' | 'constellation' | 'path' | 'gallery';
 export type ScenePaletteKey = 'signal-lime' | 'electric-cool' | 'amber-forge' | 'crimson-pulse';
 export type SceneDensity = 'compact' | 'balanced' | 'spacious';
 export type SceneMotionIntensity = 'subtle' | 'standard' | 'cinematic';
@@ -67,6 +67,15 @@ export interface SceneSkillNode {
   evidenceIds: string[];
 }
 
+export interface ScenePortraitData {
+  pointsB64: string;
+  pointCount: number;
+  width: number;
+  height: number;
+  focusX: number;
+  focusY: number;
+}
+
 export interface SceneData {
   templateKey: SceneTemplateKey;
   palette: ScenePaletteKey;
@@ -75,6 +84,12 @@ export interface SceneData {
   cameraMode: SceneCameraMode;
   name: string;
   headline?: string;
+  portrait?: ScenePortraitData | null;
+  cinematic?: {
+    structColor?: string;
+    accentColor?: string;
+    heroTreatment?: 'photo-particles' | 'name-particles';
+  };
   projects: SceneProjectNode[];
   experience: SceneExperienceNode[];
   skills: SceneSkillNode[];

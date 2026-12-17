@@ -13,7 +13,7 @@ import {
   toJsonResume,
   type CareerProfileDoc,
 } from '@signalfolio/schema';
-import { renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
+import { CINEMATIC_FONT_FILES, renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
 import {
   applyHealthFix,
   evaluatePortfolioHealth,
@@ -46,7 +46,7 @@ const CreatePortfolioSchema = z.object({
     .min(2)
     .max(40)
     .regex(/^[a-z0-9-]+$/),
-  templateKey: z.enum(['constellation', 'path', 'gallery']).default('constellation'),
+  templateKey: z.enum(['cinematic', 'constellation', 'path', 'gallery']).default('cinematic'),
 });
 
 export function computeProfileGaps(doc: CareerProfileDoc): {
@@ -579,17 +579,33 @@ export function createProtectedRoutes(
       if (snapRows[0]) portfolioDoc = snapRows[0].doc;
     }
 
-    const sceneBundlePath = path.resolve(
+    const bundleDir = path.resolve(
       path.dirname(fileURLToPath(import.meta.url)),
-      '../../../../packages/scenes/dist-bundle/sf-scene.js',
+      '../../../../packages/scenes/dist-bundle',
     );
-    const sceneBundleBytes = await fs.readFile(sceneBundlePath).catch(() => null);
+    const fontsDir = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../../packages/renderer/assets/fonts',
+    );
+    const [sceneBundleBytes, cinematicBundleBytes, gameBundleBytes] = await Promise.all([
+      fs.readFile(path.join(bundleDir, 'sf-scene.js')).catch(() => null),
+      fs.readFile(path.join(bundleDir, 'sf-cinematic.js')).catch(() => null),
+      fs.readFile(path.join(bundleDir, 'sf-game.js')).catch(() => null),
+    ]);
+    const fontFiles: Record<string, Buffer> = {};
+    for (const fontName of CINEMATIC_FONT_FILES) {
+      const buf = await fs.readFile(path.join(fontsDir, fontName)).catch(() => null);
+      if (buf) fontFiles[fontName] = buf;
+    }
 
     const zipBytes = await exportStaticSiteZipBuffer({
       profile: cp.doc,
       portfolio: portfolioDoc,
       canonicalUrl: `https://${port.subdomain}.example.invalid`,
       sceneBundleBytes,
+      cinematicBundleBytes,
+      gameBundleBytes,
+      fontFiles,
     });
 
     c.header('Content-Type', 'application/zip');

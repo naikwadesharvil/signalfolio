@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ErrorState, Skeleton, SourceChip, useToast } from '@signalfolio/ui';
 import { CareerJournalPanel } from '../components/CareerJournalPanel.js';
+import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
 import type { CareerProfileRow, RevisionSummary } from '../types.js';
 
 type ProfileSection =
@@ -528,6 +529,20 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--signal)]"
                 />
               </label>
+
+              <PortraitUploadPanel
+                portrait={doc.basics.portrait}
+                personName={doc.basics.name}
+                onChange={(nextPortrait) =>
+                  setDoc({
+                    ...doc,
+                    basics: {
+                      ...doc.basics,
+                      portrait: nextPortrait,
+                    },
+                  })
+                }
+              />
             </div>
           )}
 

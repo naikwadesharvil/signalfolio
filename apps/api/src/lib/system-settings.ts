@@ -7,6 +7,7 @@ export const FeatureSwitchesSchema = z.object({
   signupsEnabled: z.boolean(),
   aiEnabled: z.boolean(),
   enabledTemplates: z.object({
+    cinematic: z.boolean().default(true),
     constellation: z.boolean(),
     path: z.boolean(),
     gallery: z.boolean(),
@@ -19,6 +20,7 @@ export const DEFAULT_FEATURE_SWITCHES: FeatureSwitches = {
   signupsEnabled: true,
   aiEnabled: true,
   enabledTemplates: {
+    cinematic: true,
     constellation: true,
     path: true,
     gallery: true,
@@ -47,7 +49,7 @@ export function isDemoLoginEnabled(): boolean {
 async function readJsonMeta<T>(
   dbCtx: DatabaseContext,
   key: string,
-  schema: z.ZodType<T>,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
   fallback: T,
 ): Promise<T> {
   try {

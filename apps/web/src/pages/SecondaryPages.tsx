@@ -19,6 +19,7 @@ export function PortfoliosPage({
   const { pushToast } = useToast();
   const [title, setTitle] = useState('');
   const [subdomain, setSubdomain] = useState('');
+  const [templateKey, setTemplateKey] = useState<'cinematic' | 'constellation' | 'path' | 'gallery'>('cinematic');
   const [creating, setCreating] = useState(false);
 
   const portfolios = data?.portfolios ?? [];
@@ -31,7 +32,7 @@ export function PortfoliosPage({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ title, subdomain, templateKey: 'constellation' }),
+        body: JSON.stringify({ title, subdomain, templateKey }),
       });
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
@@ -79,6 +80,21 @@ export function PortfoliosPage({
             placeholder="subdomain"
             className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-mono-data focus:outline-none focus:border-[var(--signal)]"
           />
+          <select
+            aria-label="Template for new portfolio"
+            value={templateKey}
+            onChange={(e) =>
+              setTemplateKey(
+                e.target.value as 'cinematic' | 'constellation' | 'path' | 'gallery',
+              )
+            }
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--signal)]"
+          >
+            <option value="cinematic">Cinematic (Flagship)</option>
+            <option value="constellation">Constellation (3D)</option>
+            <option value="path">Path (3D)</option>
+            <option value="gallery">Gallery (3D Pro)</option>
+          </select>
           <button
             type="submit"
             disabled={creating}

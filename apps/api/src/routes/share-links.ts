@@ -97,6 +97,9 @@ export function createShareLinkRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
 
     const unsupportedClaims = port.draftDoc.claims.filter((cl) => cl.status === 'unsupported');
     const hasContact = Boolean(cp?.basics.email || (cp?.basics.links.length ?? 0) > 0);
+    const hasEmail = Boolean(cp?.basics.email && cp.basics.email.trim());
+    const hasPortrait = Boolean(cp?.basics.portrait?.pointsB64 && cp.basics.portrait.pointCount > 0);
+    const hasGamePhrase = Boolean(port.draftDoc.cinematic?.gamePhrase?.trim());
     const allAltText = Boolean(
       cp?.projects.every((p) => p.media.every((m) => m.alt.trim().length > 0)),
     );
@@ -126,6 +129,39 @@ export function createShareLinkRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
         detail: hasContact ? 'Email or link available.' : 'Add an email or profile link in Basics.',
       },
       {
+        id: 'contact-email',
+        label: 'Contact email for direct mailto & copy',
+        passed: hasEmail,
+        blocking: false,
+        detail: hasEmail
+          ? 'Email set — Send & Copy email buttons active.'
+          : 'No email set — Send email and Copy email buttons will stay hidden.',
+      },
+      ...(port.draftDoc.templateKey === 'cinematic'
+        ? [
+            {
+              id: 'hero-portrait',
+              label: 'Cinematic hero portrait',
+              passed: hasPortrait,
+              blocking: false,
+              detail: hasPortrait
+                ? `Portrait sampled (${cp?.basics.portrait?.pointCount ?? 0} points, EXIF-free).`
+                : 'No portrait uploaded — hero will form kinetic particles from your name.',
+            },
+            {
+              id: 'game-phrase',
+              label: 'Play section dot-matrix phrase',
+              passed: hasGamePhrase || !port.draftDoc.cinematic?.enableGame,
+              blocking: false,
+              detail: !port.draftDoc.cinematic?.enableGame
+                ? 'Play section disabled.'
+                : hasGamePhrase
+                  ? `Custom phrase: "${port.draftDoc.cinematic?.gamePhrase}"`
+                  : 'Custom game phrase is empty — Play bricks will use your name automatically.',
+            },
+          ]
+        : []),
+      {
         id: 'links',
         label: 'All URLs valid HTTP(S)',
         passed: hasValidLinks,
@@ -144,7 +180,7 @@ export function createShareLinkRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
         label: 'Performance & 3D budget OK',
         passed: true,
         blocking: false,
-        detail: 'Recruiter mode < 20 KB gzipped; 3D bundle 398 KB gzipped (under 500 KB cap).',
+        detail: 'Recruiter mode < 25 KB gzipped; 3D bundle under 500 KB cap.',
       },
     ];
 

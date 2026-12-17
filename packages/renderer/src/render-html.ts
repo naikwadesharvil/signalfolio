@@ -1,6 +1,7 @@
 import type { CareerProfileDoc, DeliveryMode, PalettePreset, PortfolioDoc } from '@signalfolio/schema';
 import { escapeHtml, safeJsonForScript, sanitizeUrl } from './security.js';
 import { buildJsonLd } from './seo.js';
+import { renderCinematicHtml } from './render-cinematic.js';
 
 export interface RenderPortfolioOptions {
   profile: CareerProfileDoc;
@@ -9,6 +10,9 @@ export interface RenderPortfolioOptions {
   mode?: DeliveryMode;
   ogImageUrl?: string;
   sceneScriptUrl?: string;
+  cinematicScriptUrl?: string;
+  gameScriptUrl?: string;
+  fontBaseUrl?: string;
   analyticsEndpoint?: string;
   shareToken?: string;
   tailoredLabel?: string;
@@ -28,6 +32,9 @@ const PALETTE_ACCENTS: Record<PalettePreset, { accent: string; secondary: string
 export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
   const { profile, portfolio, canonicalUrl } = opts;
   const activeMode: DeliveryMode = opts.mode ?? portfolio.defaultMode ?? 'recruiter';
+  if (activeMode === 'immersive' && portfolio.templateKey === 'cinematic') {
+    return renderCinematicHtml(opts);
+  }
   const palette = PALETTE_ACCENTS[portfolio.palette] ?? PALETTE_ACCENTS['signal-lime'];
 
   const seoTitle = escapeHtml(portfolio.seo.title || `${profile.basics.name} — Portfolio`);
@@ -467,6 +474,13 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
+    }
+    @media (max-width: 768px) {
+      .links a, .contact-row a, footer a, footer button, .mode-switch {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important; transition: none !important; }

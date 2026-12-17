@@ -16,6 +16,9 @@ import {
 import { CINEMATIC_FONT_FILES, renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
 import {
   applyHealthFix,
+  buildProfileGrowthTimeline,
+  DEFAULT_ROLE_TAXONOMY,
+  evaluateCareerIntelligence,
   evaluatePortfolioHealth,
   extractClaimsFromProfile,
   type HealthCheckResult,
@@ -398,6 +401,138 @@ export function createProtectedRoutes(
     });
 
     return c.json({ careerProfile: updated });
+  });
+
+  router.get('/career-profile/intelligence', async (c) => {
+    const user = requireAuth(c);
+    const roleKey = c.req.query('role') ?? 'full-stack-engineer';
+    const customSkillsRaw = c.req.query('customSkills');
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'not_found' }, 404);
+
+    const revs = await dbCtx.db
+      .select({
+        revision: careerProfileRevisions.revision,
+        source: careerProfileRevisions.source,
+        createdAt: careerProfileRevisions.createdAt,
+        doc: careerProfileRevisions.doc,
+      })
+      .from(careerProfileRevisions)
+      .where(and(eq(careerProfileRevisions.careerProfileId, cp.id), eq(careerProfileRevisions.userId, user.id)));
+
+    const customTaxonomy = customSkillsRaw
+      ? DEFAULT_ROLE_TAXONOMY.map((r) =>
+          r.key === roleKey
+            ? {
+                ...r,
+                expectedSkills: customSkillsRaw
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .slice(0, 12),
+              }
+            : r,
+        )
+      : undefined;
+
+    const report = evaluateCareerIntelligence(cp.doc, roleKey, customTaxonomy);
+    const growth = buildProfileGrowthTimeline(revs);
+
+    return c.json({
+      roles: DEFAULT_ROLE_TAXONOMY.map((r) => ({ key: r.key, label: r.label })),
+      report,
+      growth,
+    });
+  });
+
+  router.post('/career-profile/intelligence/quick-fix', async (c) => {
+    const user = requireAuth(c);
+    const parsed = z
+      .object({
+        kind: z.enum(['link-matching-evidence', 'add-expected-skill']),
+        targetId: z.string().min(1).max(120),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error' }, 400);
+    }
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'not_found' }, 404);
+
+    const nextDoc: CareerProfileDoc = structuredClone(cp.doc);
+    let changed = false;
+
+    if (parsed.data.kind === 'link-matching-evidence') {
+      const skIdx = nextDoc.skills.findIndex((s) => s.id === parsed.data.targetId);
+      if (skIdx >= 0) {
+        const sk = nextDoc.skills[skIdx]!;
+        const low = sk.name.toLowerCase();
+        const matches = [
+          ...nextDoc.projects
+            .filter((p) => `${p.name} ${p.description} ${p.tagline}`.toLowerCase().includes(low))
+            .map((p) => p.id),
+          ...(nextDoc.activities ?? [])
+            .filter((a) => `${a.title} ${a.description}`.toLowerCase().includes(low))
+            .map((a) => a.id),
+        ];
+        if (matches.length > 0) {
+          sk.evidenceIds = [...new Set([...sk.evidenceIds, ...matches])];
+          changed = true;
+        }
+      }
+    } else if (parsed.data.kind === 'add-expected-skill') {
+      const exists = nextDoc.skills.some(
+        (s) => s.name.toLowerCase() === parsed.data.targetId.toLowerCase(),
+      );
+      if (!exists) {
+        nextDoc.skills.push({
+          id: `sk-${Date.now().toString(36)}`,
+          name: parsed.data.targetId,
+          category: 'Core',
+          level: 'proficient',
+          evidenceIds: [],
+          provenance: makeProvenance('typed', { ref: 'career-intelligence' }),
+        });
+        changed = true;
+      }
+    }
+
+    if (!changed) return c.json({ careerProfile: cp, changed: false });
+
+    const nextRev = (cp.revision ?? 1) + 1;
+    const validated = CareerProfileDocSchema.parse(nextDoc);
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({ doc: validated, revision: nextRev, updatedAt: new Date() })
+      .where(and(eq(careerProfiles.id, cp.id), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: cp.id,
+      userId: user.id,
+      revision: nextRev,
+      doc: validated,
+      source: `intelligence:${parsed.data.kind}`,
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRev,
+      source: 'intelligence-fix',
+    });
+
+    return c.json({ careerProfile: updated, changed: true });
   });
 
   const JOURNAL_PROMPTS = [

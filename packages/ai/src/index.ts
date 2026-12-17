@@ -5,5 +5,6 @@ export * from './activities.js';
 export * from './tailor.js';
 export * from './claims.js';
 export * from './health.js';
+export * from './intelligence.js';
 export * from './accuracy-harness.js';
 export * from './auto-build.js';

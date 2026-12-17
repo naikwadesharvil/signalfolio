@@ -40,19 +40,22 @@ async function readSseUntil(
 }
 
 describe('Phase D4 Realtime SSE Gateway & Optimistic Revision Sync', () => {
-  const tmpDirs: string[] = [];
+  const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
     realtimeBus.clearForTests();
-    for (const dir of tmpDirs.splice(0)) {
-      await fs.rm(dir, { recursive: true, force: true });
+    for (const close of closers.splice(0)) {
+      await close().catch(() => {});
     }
   });
 
   async function setupApp() {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-rt-'));
-    tmpDirs.push(dir);
-    const dbCtx = await createDatabase(path.join(dir, 'pg'));
+    const dbCtx = await createDatabase(':memory:');
+    closers.push(async () => {
+      await dbCtx.close();
+      await fs.rm(dir, { recursive: true, force: true });
+    });
     await ensureSeeded(dbCtx);
     const storage = new LocalStorageAdapter(path.join(dir, 'storage'));
     const app = createApp({ dbCtx, storage });

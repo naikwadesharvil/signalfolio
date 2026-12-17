@@ -69,6 +69,10 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
       ]
     : profile.projects;
 
+  const isImmersive = activeMode === 'immersive';
+  const otherMode: DeliveryMode = isImmersive ? 'recruiter' : 'immersive';
+  const toggleHref = `?mode=${otherMode}${opts.shareToken ? `&token=${encodeURIComponent(opts.shareToken)}` : ''}`;
+
   const baseActivities = (profile.activities ?? [])
     .filter((a) => (isImmersive ? a.visibility === 'public' : a.visibility !== 'hidden'))
     .sort((a, b) => a.order - b.order);
@@ -83,10 +87,6 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
     : baseActivities;
 
   const evidenceMap = new Map((profile.evidence ?? []).map((ev) => [ev.id, ev]));
-
-  const isImmersive = activeMode === 'immersive';
-  const otherMode: DeliveryMode = isImmersive ? 'recruiter' : 'immersive';
-  const toggleHref = `?mode=${otherMode}${opts.shareToken ? `&token=${encodeURIComponent(opts.shareToken)}` : ''}`;
 
   const renderSection = (kind: string, title: string, customIntro?: string): string => {
     const heading = escapeHtml(title);

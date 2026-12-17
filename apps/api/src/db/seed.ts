@@ -26,6 +26,7 @@ import {
 import { hashPassword } from '../auth/crypto.js';
 import { ensureAdminAccount } from '../admin/create-admin.js';
 import { DEFAULT_FEATURE_SWITCHES, DEFAULT_QUOTA_OVERRIDES } from '../lib/system-settings.js';
+import { ensureRichWorldPersonasSeeded } from './seed-personas.js';
 
 function buildSyntheticMonochromePortrait(personName: string): PortraitData {
   const bytes: number[] = [];
@@ -786,7 +787,19 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
   }
   }
 
-  // 3. Idempotently ensure default local admin exists
+  // 3. Seed 4 rich extracurricular world personas (maya-galaxy, devon-journey, arishta-hall, samira-campus)
+  const cinTplRows = await dbCtx.db
+    .select({ id: templates.id })
+    .from(templates)
+    .where(eq(templates.key, 'cinematic'))
+    .limit(1);
+  await ensureRichWorldPersonasSeeded(
+    dbCtx,
+    buildSyntheticMonochromePortrait,
+    cinTplRows[0]?.id ?? null,
+  );
+
+  // 4. Idempotently ensure default local admin exists
   const existingAdmin = await dbCtx.db
     .select({ id: users.id })
     .from(users)

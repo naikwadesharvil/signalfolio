@@ -16,11 +16,11 @@ function extractCookie(res: Response): string {
 }
 
 describe('Phase D5 Resume Re-Import Diff & Selective Merge', () => {
-  const tmpDirs: string[] = [];
+  const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
-    for (const dir of tmpDirs.splice(0)) {
-      await fs.rm(dir, { recursive: true, force: true });
+    for (const close of closers.splice(0)) {
+      await close().catch(() => {});
     }
   });
 
@@ -97,8 +97,11 @@ describe('Phase D5 Resume Re-Import Diff & Selective Merge', () => {
 
   it('merges via HTTP API and updates CareerProfile revision without silent overwrites', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-merge-'));
-    tmpDirs.push(dir);
-    const dbCtx = await createDatabase(path.join(dir, 'pg'));
+    const dbCtx = await createDatabase(':memory:');
+    closers.push(async () => {
+      await dbCtx.close();
+      await fs.rm(dir, { recursive: true, force: true });
+    });
     await ensureSeeded(dbCtx);
     const app = createApp({ dbCtx, storage: new LocalStorageAdapter(path.join(dir, 'storage')) });
 

@@ -14,19 +14,21 @@ function extractCookie(res: Response): string {
 }
 
 describe('Phase D7 Live Review Links & Feedback Threads', () => {
-  const tmpDirs: string[] = [];
+  const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
-    for (const dir of tmpDirs.splice(0)) {
-      await fs.rm(dir, { recursive: true, force: true });
+    for (const close of closers.splice(0)) {
+      await close().catch(() => {});
     }
   });
 
   it('supports view/comment review tokens, strips HTML/URLs, blocks impersonation, resolves threads, and isolates owners', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sf-d7-'));
-    tmpDirs.push(tmpDir);
-
-    const dbCtx = await createDatabase(path.join(tmpDir, 'pg'));
+    const dbCtx = await createDatabase(':memory:');
+    closers.push(async () => {
+      await dbCtx.close();
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    });
     await ensureSeeded(dbCtx);
     const app = createApp({ dbCtx, storage: new LocalStorageAdapter(path.join(tmpDir, 'storage')) });
 

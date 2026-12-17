@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "db:seed": "pnpm --filter @signalfolio/api db:seed",
     "admin:create": "pnpm --filter @signalfolio/api admin:create",
     "check:budgets": "node scripts/check-budgets.mjs",

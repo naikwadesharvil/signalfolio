@@ -296,3 +296,24 @@ export const portfolioReports = pgTable('portfolio_reports', {
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const evidenceEndorsements = pgTable('evidence_endorsements', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  careerProfileId: uuid('career_profile_id')
+    .notNull()
+    .references(() => careerProfiles.id, { onDelete: 'cascade' }),
+  evidenceId: text('evidence_id').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  tokenPreview: text('token_preview').notNull(),
+  itemTitle: text('item_title').default('').notNull(),
+  endorserName: text('endorser_name'),
+  relation: text('relation'),
+  note: text('note'),
+  status: text('status').default('pending').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  endorsedAt: timestamp('endorsed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});

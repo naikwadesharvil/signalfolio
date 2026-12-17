@@ -26,12 +26,16 @@ import type { CareerProfileRow, RevisionSummary } from '../types.js';
 const LazyActivitiesPanel = lazy(() =>
   import('../components/ActivitiesPanel.js').then((m) => ({ default: m.ActivitiesPanel })),
 );
+const LazyEvidenceVaultPanel = lazy(() =>
+  import('../components/EvidenceVaultPanel.js').then((m) => ({ default: m.EvidenceVaultPanel })),
+);
 
 type ProfileSection =
   | 'basics'
   | 'experience'
   | 'projects'
   | 'activities'
+  | 'evidence'
   | 'skills'
   | 'education'
   | 'awards'
@@ -294,6 +298,7 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
     { id: 'experience', label: 'Experience', count: doc.experience.length },
     { id: 'projects', label: 'Projects', count: doc.projects.length },
     { id: 'activities', label: 'Extras & Activities', count: doc.activities?.length ?? 0 },
+    { id: 'evidence', label: 'Evidence Vault', count: doc.evidence?.length ?? 0 },
     { id: 'skills', label: 'Skills', count: doc.skills.length },
     { id: 'education', label: 'Education', count: doc.education.length },
     { id: 'awards', label: 'Awards', count: doc.awards.length },
@@ -1034,6 +1039,16 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
           {activeSection === 'activities' && (
             <Suspense fallback={<Skeleton className="h-48 w-full rounded-xl" />}>
               <LazyActivitiesPanel doc={doc} onChange={(nextDoc) => setDoc(nextDoc)} />
+            </Suspense>
+          )}
+
+          {activeSection === 'evidence' && (
+            <Suspense fallback={<Skeleton className="h-48 w-full rounded-xl" />}>
+              <LazyEvidenceVaultPanel
+                doc={doc}
+                onChange={(nextDoc) => setDoc(nextDoc)}
+                onSavedOnServer={onProfileSaved}
+              />
             </Suspense>
           )}
 

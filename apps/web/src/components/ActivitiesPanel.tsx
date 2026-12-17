@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ACTIVITY_TYPE_LABELS,
-  EVIDENCE_TRUST_LABELS,
   makeProvenance,
   type ActivityItem,
   type ActivityType,
@@ -9,6 +8,7 @@ import {
   type CareerProfileDoc,
   type EvidenceItem,
 } from '@signalfolio/schema';
+import { TrustBadge } from './TrustBadge.js';
 import {
   ArrowDown,
   ArrowUp,
@@ -608,11 +608,10 @@ export function ActivitiesPanel({ doc, onChange }: ActivitiesPanelProps) {
       ) : (
         <div className="space-y-3">
           {filtered.map(({ act, idx }) => {
-            const evCount = act.evidenceIds.length;
-            const topTrust =
-              act.evidenceIds
-                .map((id) => evidenceById.get(id)?.trustLevel ?? 0)
-                .sort((a, b) => b - a)[0] ?? 0;
+            const topEv = act.evidenceIds
+              .map((id) => evidenceById.get(id))
+              .filter((ev): ev is EvidenceItem => Boolean(ev))
+              .sort((a, b) => b.trustLevel - a.trustLevel)[0];
 
             return (
               <div
@@ -620,7 +619,7 @@ export function ActivitiesPanel({ doc, onChange }: ActivitiesPanelProps) {
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <select
                       aria-label="Activity type"
                       value={act.type}
@@ -645,9 +644,12 @@ export function ActivitiesPanel({ doc, onChange }: ActivitiesPanelProps) {
                       <option value="recruiter-only">Recruiter only</option>
                       <option value="hidden">Hidden</option>
                     </select>
-                    <span className="font-mono-data text-[10px] px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text-muted)]">
-                      Trust {topTrust}: {EVIDENCE_TRUST_LABELS[topTrust]} ({evCount} evidence)
-                    </span>
+                    <TrustBadge
+                      compact
+                      level={topEv?.trustLevel ?? 0}
+                      endorsementName={topEv?.endorsement?.endorserName}
+                      checkStatus={topEv?.checkStatus}
+                    />
                     <SourceChip
                       source={act.provenance[0]?.source ?? 'typed'}
                       refLabel={act.provenance[0]?.ref}
@@ -738,6 +740,35 @@ export function ActivitiesPanel({ doc, onChange }: ActivitiesPanelProps) {
                   onChange={(e) => updateActivity(idx, { impact: e.target.value })}
                   className="w-full rounded border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1.5"
                 />
+                {(doc.evidence ?? []).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-[var(--text-muted)]">Attach evidence:</span>
+                    {(doc.evidence ?? []).map((ev) => {
+                      const linked = act.evidenceIds.includes(ev.id);
+                      return (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() =>
+                            updateActivity(idx, {
+                              evidenceIds: linked
+                                ? act.evidenceIds.filter((x) => x !== ev.id)
+                                : [...act.evidenceIds, ev.id],
+                            })
+                          }
+                          className={`px-2 py-0.5 rounded border text-[11px] ${
+                            linked
+                              ? 'border-[var(--signal)] text-[var(--signal)] bg-[var(--surface-1)]'
+                              : 'border-[var(--border)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {linked ? '✓ ' : '+ '}
+                          {ev.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}

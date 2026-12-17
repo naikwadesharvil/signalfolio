@@ -32,6 +32,9 @@ const LazyTemplatesPage = lazy(() =>
 const LazyAdminPage = lazy(() =>
   import('./pages/AdminPage.js').then((m) => ({ default: m.AdminPage })),
 );
+const LazyEndorsePage = lazy(() =>
+  import('./pages/EndorsePage.js').then((m) => ({ default: m.EndorsePage })),
+);
 
 interface MePayload {
   user: AuthUser | null;
@@ -331,6 +334,15 @@ function WorkspaceApp() {
   }
 
   const isAdminPath = pathname.startsWith('/admin');
+
+  if (pathname.startsWith('/endorse/')) {
+    const endorseToken = pathname.slice('/endorse/'.length).split('/')[0] ?? '';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050506]" />}>
+        <LazyEndorsePage token={endorseToken} />
+      </Suspense>
+    );
+  }
 
   if (isAdminPath && me?.user?.role !== 'admin') {
     return <NotFound404Page onGoHome={() => navigateTo('overview')} />;

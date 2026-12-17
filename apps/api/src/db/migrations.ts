@@ -251,6 +251,24 @@ ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAUL
 ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS progress_pct INTEGER NOT NULL DEFAULT 100;
 ALTER TABLE source_documents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+CREATE TABLE IF NOT EXISTS evidence_endorsements (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  career_profile_id UUID NOT NULL REFERENCES career_profiles(id) ON DELETE CASCADE,
+  evidence_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  token_preview TEXT NOT NULL,
+  item_title TEXT NOT NULL DEFAULT '',
+  endorser_name TEXT,
+  relation TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  expires_at TIMESTAMPTZ NOT NULL,
+  endorsed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_endorsements_token ON evidence_endorsements(token_hash);
 CREATE INDEX IF NOT EXISTS idx_portfolio_reports_status ON portfolio_reports(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_hash ON auth_tokens(token_hash);
 

@@ -38,6 +38,7 @@ import {
 import type { StorageAdapter } from '../storage/adapter.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
 import { getFeatureSwitches } from '../lib/system-settings.js';
+import { realtimeBus } from '../realtime/bus.js';
 
 const CreatePortfolioSchema = z.object({
   title: z.string().min(1).max(120),
@@ -228,21 +229,122 @@ export function createProtectedRoutes(
       return c.json({ error: 'not_found' }, 404);
     }
 
+    const rawIfMatch = c.req.header('if-match')?.replace(/["']/g, '').trim();
+    const expectedRev =
+      rawIfMatch && /^\d+$/.test(rawIfMatch)
+        ? Number.parseInt(rawIfMatch, 10)
+        : typeof body?.baseRevision === 'number'
+          ? body.baseRevision
+          : undefined;
+
+    let docToSave = parsed.data;
+    let merged = false;
+
+    if (expectedRev !== undefined && expectedRev !== row.revision) {
+      const exactRevRows = await dbCtx.db
+        .select({ doc: careerProfileRevisions.doc })
+        .from(careerProfileRevisions)
+        .where(
+          and(
+            eq(careerProfileRevisions.careerProfileId, row.id),
+            eq(careerProfileRevisions.userId, user.id),
+            eq(careerProfileRevisions.revision, expectedRev),
+          ),
+        )
+        .limit(1);
+
+      const baseDoc = exactRevRows[0]?.doc;
+      if (!baseDoc) {
+        return c.json(
+          {
+            error: 'revision_conflict',
+            message: 'Your Career Profile was updated on another device or tab.',
+            serverRevision: row.revision,
+            serverProfile: row.doc,
+            conflictingSections: ['profile'],
+          },
+          409,
+        );
+      }
+
+      const sectionKeys = [
+        'basics',
+        'experience',
+        'education',
+        'projects',
+        'skills',
+        'awards',
+        'activities',
+        'evidence',
+        'journal',
+      ] as const;
+
+      const serverChanged = new Set<string>(
+        sectionKeys.filter((k) => JSON.stringify(row.doc[k]) !== JSON.stringify(baseDoc[k])),
+      );
+      const explicitChanged = Array.isArray(body?.changedSections)
+        ? (body.changedSections as string[]).filter((s) =>
+            (sectionKeys as readonly string[]).includes(s),
+          )
+        : null;
+      const clientChanged =
+        explicitChanged ??
+        sectionKeys.filter((k) => JSON.stringify(parsed.data[k]) !== JSON.stringify(baseDoc[k]));
+
+      const conflicts = clientChanged.filter(
+        (k) =>
+          serverChanged.has(k) &&
+          JSON.stringify(parsed.data[k as keyof CareerProfileDoc]) !==
+            JSON.stringify(row.doc[k as keyof CareerProfileDoc]),
+      );
+
+      if (conflicts.length > 0 || clientChanged.length === 0) {
+        return c.json(
+          {
+            error: 'revision_conflict',
+            message: 'Your Career Profile was updated on another device or tab.',
+            serverRevision: row.revision,
+            serverProfile: row.doc,
+            conflictingSections: conflicts.length > 0 ? conflicts : ['profile'],
+          },
+          409,
+        );
+      }
+
+      // Disjoint field changes: cleanly merge client sections onto current server doc
+      const mergedDoc: Record<string, unknown> = { ...row.doc };
+      for (const k of clientChanged) {
+        mergedDoc[k] = parsed.data[k as keyof CareerProfileDoc];
+      }
+      docToSave = CareerProfileDocSchema.parse(mergedDoc);
+      merged = true;
+    }
+
+    const nextRevision = (row.revision ?? 1) + 1;
     const [updated] = await dbCtx.db
       .update(careerProfiles)
       .set({
-        doc: parsed.data,
+        doc: docToSave,
+        revision: nextRevision,
         reviewedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(and(eq(careerProfiles.id, row.id), eq(careerProfiles.userId, user.id)))
       .returning();
 
+    const editSource = typeof body?.source === 'string' ? body.source : 'edit';
     await dbCtx.db.insert(careerProfileRevisions).values({
       careerProfileId: row.id,
       userId: user.id,
-      doc: parsed.data,
-      source: typeof body?.source === 'string' ? body.source : 'edit',
+      revision: nextRevision,
+      doc: docToSave,
+      source: editSource,
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRevision,
+      source: editSource,
+      merged,
     });
 
     const revisions = await dbCtx.db
@@ -261,7 +363,7 @@ export function createProtectedRoutes(
       .orderBy(desc(careerProfileRevisions.createdAt))
       .limit(20);
 
-    return c.json({ careerProfile: updated, revisions });
+    return c.json({ careerProfile: updated, revisions, merged });
   });
 
   router.post('/career-profile/revisions/:id/restore', async (c) => {
@@ -871,6 +973,19 @@ export function createProtectedRoutes(
       action: 'portfolio.publish',
       target: port.id,
       meta: { snapshotId: snapshot!.id, version: nextVersion },
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'publish.completed', {
+      portfolioId: port.id,
+      subdomain: port.subdomain,
+      version: nextVersion,
+      snapshotId: snapshot!.id,
+    });
+    realtimeBus.publish(`public-portfolio:${port.subdomain}`, 'publish.completed', {
+      subdomain: port.subdomain,
+      version: nextVersion,
+      snapshotId: snapshot!.id,
+      publishedAt: new Date().toISOString(),
     });
 
     return c.json({ portfolio: updated, snapshot });

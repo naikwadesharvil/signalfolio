@@ -236,6 +236,7 @@ CREATE TABLE IF NOT EXISTS portfolio_reports (
 );
 
 ALTER TABLE career_profiles ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE career_profile_revisions ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
 UPDATE career_profiles SET schema_version = '1.1.0' WHERE schema_version = '1.0.0';
 ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS reporter_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS resolution_note TEXT NOT NULL DEFAULT '';
@@ -269,6 +270,55 @@ CREATE TABLE IF NOT EXISTS evidence_endorsements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_evidence_endorsements_token ON evidence_endorsements(token_hash);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  portfolio_id UUID NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_type TEXT NOT NULL,
+  section TEXT NOT NULL DEFAULT '',
+  item_id TEXT NOT NULL DEFAULT '',
+  referrer_type TEXT NOT NULL DEFAULT 'direct',
+  device_class TEXT NOT NULL DEFAULT 'desktop',
+  link_label TEXT NOT NULL DEFAULT 'Public URL',
+  duration_sec INTEGER NOT NULL DEFAULT 0,
+  visitor_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS review_links (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  portfolio_id UUID NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'comment',
+  token_hash TEXT NOT NULL UNIQUE,
+  token_preview TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS review_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  review_link_id UUID NOT NULL REFERENCES review_links(id) ON DELETE CASCADE,
+  portfolio_id UUID NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  author_name TEXT NOT NULL,
+  author_role TEXT NOT NULL DEFAULT 'reviewer',
+  target_type TEXT NOT NULL DEFAULT 'section',
+  target_id TEXT NOT NULL DEFAULT 'overview',
+  target_label TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  resolved BOOLEAN NOT NULL DEFAULT FALSE,
+  resolved_at TIMESTAMPTZ,
+  read_by_owner BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_events_portfolio_created ON analytics_events(portfolio_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_review_links_token ON review_links(token_hash);
+CREATE INDEX IF NOT EXISTS idx_review_comments_portfolio ON review_comments(portfolio_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_portfolio_reports_status ON portfolio_reports(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_hash ON auth_tokens(token_hash);
 

@@ -19,6 +19,7 @@ import { sanitizeAndValidateEvidenceUpload } from '../lib/exif-strip.js';
 import { checkPublicUrlReachable } from '../lib/ssrf.js';
 import { checkGithubRepoOwnership } from '../import/github.js';
 import { sweepProfileEvidenceLinks } from '../lib/evidence-scheduler.js';
+import { realtimeBus } from '../realtime/bus.js';
 
 const SubmitEndorsementSchema = z.object({
   endorserName: z.string().trim().min(2).max(80),
@@ -206,6 +207,12 @@ export function createEvidenceRoutes(
       .set({ doc: { ...cp.doc, evidence: list }, updatedAt: new Date() })
       .where(eq(careerProfiles.id, cp.id));
 
+    realtimeBus.publish(`user:${user.id}`, 'evidence.checked', {
+      evidenceId: updated.id,
+      trustLevel: updated.trustLevel,
+      checkStatus: updated.checkStatus,
+    });
+
     return c.json({ evidence: updated, check: reach });
   });
 
@@ -371,6 +378,12 @@ export function createEvidenceRoutes(
         .update(careerProfiles)
         .set({ doc: { ...cp.doc, evidence: nextEvidence }, updatedAt: new Date() })
         .where(eq(careerProfiles.id, cp.id));
+      realtimeBus.publish(`user:${cp.userId}`, 'evidence.checked', {
+        evidenceId: row.evidenceId,
+        trustLevel: 4,
+        checkStatus: 'ok',
+        endorsedBy: cleanName,
+      });
     }
 
     return c.json({

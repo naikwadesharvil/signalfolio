@@ -84,6 +84,7 @@ export const careerProfileRevisions = pgTable('career_profile_revisions', {
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  revision: integer('revision').default(1).notNull(),
   doc: jsonb('doc').$type<CareerProfileDoc>().notNull(),
   source: text('source').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -315,5 +316,64 @@ export const evidenceEndorsements = pgTable('evidence_endorsements', {
   status: text('status').default('pending').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   endorsedAt: timestamp('endorsed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const analyticsEvents = pgTable('analytics_events', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  portfolioId: uuid('portfolio_id')
+    .notNull()
+    .references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  eventType: text('event_type').notNull(), // view | section | item_open | game_play
+  section: text('section').default('').notNull(),
+  itemId: text('item_id').default('').notNull(),
+  referrerType: text('referrer_type').default('direct').notNull(),
+  deviceClass: text('device_class').default('desktop').notNull(),
+  linkLabel: text('link_label').default('Public URL').notNull(),
+  durationSec: integer('duration_sec').default(0).notNull(),
+  visitorHash: text('visitor_hash').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const reviewLinks = pgTable('review_links', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  portfolioId: uuid('portfolio_id')
+    .notNull()
+    .references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  label: text('label').notNull(),
+  role: text('role').default('comment').notNull(), // view | comment
+  tokenHash: text('token_hash').notNull().unique(),
+  tokenPreview: text('token_preview').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const reviewComments = pgTable('review_comments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  reviewLinkId: uuid('review_link_id')
+    .notNull()
+    .references(() => reviewLinks.id, { onDelete: 'cascade' }),
+  portfolioId: uuid('portfolio_id')
+    .notNull()
+    .references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  authorName: text('author_name').notNull(),
+  authorRole: text('author_role').default('reviewer').notNull(), // reviewer | owner
+  targetType: text('target_type').default('section').notNull(), // item | section | general
+  targetId: text('target_id').default('overview').notNull(),
+  targetLabel: text('target_label').default('').notNull(),
+  body: text('body').notNull(),
+  resolved: boolean('resolved').default(false).notNull(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  readByOwner: boolean('read_by_owner').default(false).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

@@ -471,10 +471,11 @@ function WorkspaceApp() {
                   />
                 )}
                 {activeNav === 'career-profile' && (
-                  <CareerProfilePage onProfileSaved={loadOverview} />
+                  <CareerProfilePage userId={me.user.id} onProfileSaved={loadOverview} />
                 )}
                 {activeNav === 'import' && (
                   <ImportPage
+                    userId={me.user.id}
                     pendingFile={pendingResumeFile}
                     pendingText={pendingResumeText}
                     onConsumedPending={() => {

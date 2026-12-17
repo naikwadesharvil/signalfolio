@@ -157,5 +157,13 @@ describe('@signalfolio/renderer', () => {
     expect(noEmailHtml).toContain('id="contact"');
     expect(noEmailHtml).not.toContain('Send email');
     expect(noEmailHtml).not.toContain('Copy email');
+    // JSON-LD omits empty headline/experience/links cleanly
+    expect(noEmailHtml).not.toContain('"jobTitle"');
+    expect(noEmailHtml).not.toContain('"worksFor"');
+
+    // Cinematic OG SVG matches #050506 dark canvas with user hero name
+    const cinOg = renderOgSvg(profile, portfolio);
+    expect(cinOg).toContain('#050506');
+    expect(cinOg).toContain('ELENA ROSTOVA');
   });
 });

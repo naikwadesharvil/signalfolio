@@ -101,7 +101,7 @@ async function main() {
   await checkAxe(page, 'wizard-review');
 
   // 5. Interactive Review: verify role-based template recommendation + edit + reorder + add
-  await page.waitForSelector('text=Auto template: gallery', { timeout: 5000 });
+  await page.waitForSelector('text=Auto template: cinematic', { timeout: 5000 });
   await page.getByRole('button', { name: /Add project/i }).click();
   await page.getByRole('button', { name: /Move experience 2 up/i }).click();
 

@@ -475,6 +475,13 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
       flex-wrap: wrap;
       gap: 8px;
     }
+    @media (max-width: 768px) {
+      .links a, .contact-row a, footer a, footer button, .mode-switch {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important; transition: none !important; }
     }

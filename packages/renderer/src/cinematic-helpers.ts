@@ -53,6 +53,7 @@ export interface FontPairSpec {
   displayFamily: string;
   bodyFamily: string;
   serifFamily: string;
+  isUltraWideDisplay?: boolean;
   faceCss: (fontBaseUrl: string) => string;
 }
 
@@ -62,6 +63,7 @@ export const CINEMATIC_FONT_PAIRS: Record<CinematicFontPair, FontPairSpec> = {
     displayFamily: "'SfSyne', 'Space Grotesk', system-ui, sans-serif",
     bodyFamily: "'SfJakarta', system-ui, -apple-system, sans-serif",
     serifFamily: "'SfInstrumentItalic', Georgia, serif",
+    isUltraWideDisplay: true,
     faceCss: (base) => `
       @font-face {
         font-family: 'SfSyne';
@@ -260,9 +262,10 @@ export function renderProceduralPlateSvg(
   techStack: string[],
   accentColor: string,
   structColor: string,
+  index = 0,
 ): string {
   const seed = hashSeed(`${projectName}:${techStack.join(',')}`);
-  const mode = seed % 3;
+  const mode = ((seed % 3) + index) % 3;
   const shapes: string[] = [];
 
   if (mode === 0) {

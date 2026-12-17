@@ -265,10 +265,20 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       margin: 0;
     }
     .sf-hero-word {
-      font-size: clamp(4rem, 15vw, 16rem);
+      font-size: ${fontSpec.isUltraWideDisplay ? 'clamp(2.35rem, 7.6vw, 8.4rem)' : 'clamp(3.25rem, 12vw, 12.8rem)'};
+      letter-spacing: ${fontSpec.isUltraWideDisplay ? '-0.04em' : '-0.03em'};
+      max-width: 100%;
     }
     .sf-section-word {
-      font-size: clamp(3.5rem, 11vw, 11rem);
+      font-size: ${fontSpec.isUltraWideDisplay ? 'clamp(1.48rem, 6vw, 6.2rem)' : 'clamp(2rem, 8.2vw, 8.2rem)'};
+      letter-spacing: ${fontSpec.isUltraWideDisplay ? '-0.04em' : '-0.03em'};
+      max-width: 100%;
+    }
+    .sf-contact-word {
+      font-size: ${fontSpec.isUltraWideDisplay ? 'clamp(1.38rem, 3.75vw, 3.5rem)' : 'clamp(1.85rem, 5.1vw, 4.9rem)'};
+      letter-spacing: ${fontSpec.isUltraWideDisplay ? '-0.035em' : '-0.03em'};
+      line-height: 0.96;
+      max-width: 100%;
     }
     .sf-label {
       font-size: 11px;
@@ -297,7 +307,8 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     .sf-header {
       position: fixed;
       top: 0;
-      inset-x: 0;
+      left: 0;
+      right: 0;
       z-index: 60;
       background: rgba(5, 5, 6, 0.92);
       border-bottom: 1px solid var(--c-hairline);
@@ -522,7 +533,7 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       user-select: none;
     }
     .sf-hero-copy {
-      grid-column: 1 / 9;
+      grid-column: 1 / 10;
       grid-row: 1;
       position: relative;
       z-index: 3;
@@ -593,9 +604,9 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       .sf-hero-actions a, .sf-hero-actions button { flex: 1 1 100%; }
     }
 
-    /* About */
-    .sf-about-left { grid-column: 1 / 6; }
-    .sf-about-right { grid-column: 6 / 13; display: grid; gap: 20px; }
+    /* About: wide asymmetric editorial band + offset right card */
+    .sf-about-left { grid-column: 1 / 13; margin-bottom: 12px; }
+    .sf-about-right { grid-column: 5 / 13; display: grid; gap: 20px; }
     .sf-summary-text {
       margin: 0;
       font-size: clamp(1rem, 1.35vw, 1.2rem);
@@ -663,12 +674,14 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       display: inline-flex;
       flex-direction: column;
       justify-content: center;
+      flex-shrink: 0;
       min-width: 120px;
       text-align: center;
       cursor: default;
     }
     .sf-skill-tile-line {
       display: block;
+      white-space: nowrap;
       font-size: 12px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -950,8 +963,8 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       gap: 28px;
       align-items: end;
     }
-    .sf-contact-left { grid-column: 1 / 8; }
-    .sf-contact-right { grid-column: 8 / 13; }
+    .sf-contact-left { grid-column: 1 / 8; min-width: 0; }
+    .sf-contact-right { grid-column: 8 / 13; min-width: 0; }
     @media (max-width: 900px) {
       .sf-contact-left, .sf-contact-right { grid-column: 1 / -1; }
     }
@@ -969,19 +982,19 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       color: var(--c-muted);
     }
 
-    /* Loader overlay (never obscures LCP if dismissed or disabled) */
+    /* Loader overlay (contained inside hero stage so hero H1 / LCP never gets blocked) */
     .sf-loader[hidden] { display: none; }
     .sf-loader {
-      position: fixed;
+      position: absolute;
       inset: 0;
-      z-index: 120;
-      background: var(--c-bg);
+      z-index: 6;
+      background: rgba(5, 5, 6, 0.84);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 20px;
-      padding: 24px;
+      gap: 16px;
+      padding: 20px;
     }
     .sf-loader-dot-line {
       width: 10px;
@@ -1088,7 +1101,6 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
           id="sf-particle-stage"
           class="sf-hero-visual"
           data-parallax="0.08"
-          aria-label="${hasPhoto ? escapeHtml(portrait?.alt || `${profile.basics.name} portrait visual`) : `${escapeHtml(profile.basics.name)} generative typographic portrait`}"
         >
           ${
             hasPhoto && portrait?.halftoneWebp
@@ -1256,7 +1268,7 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
             const flipped = idx % 2 === 1;
             const plateInner = firstImg
               ? `<img class="sf-proj-screenshot" loading="lazy" src="${escapeHtml(firstImg)}" alt="${escapeHtml(p.media[0]?.alt || `${p.name} screenshot`)}" />`
-              : renderProceduralPlateSvg(p.name, p.techStack, accent.accent, accent.struct);
+              : renderProceduralPlateSvg(p.name, p.techStack, accent.accent, accent.struct, idx);
 
             return `<article class="sf-project-row ${flipped ? 'is-flipped' : ''}" data-sf-project-row>
               <div class="sf-project-plate-col" data-parallax="${flipped ? '-0.04' : '0.04'}">
@@ -1410,7 +1422,7 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       <div class="sf-contact-grid">
         <div class="sf-contact-left">
           <span class="sf-label">Direct Channel</span>
-          <h2 id="h-contact" class="sf-display-silver" style="font-size:clamp(3rem, 8.5vw, 7.5rem);line-height:0.94;margin-top:12px;" data-sf-reveal="heading">
+          <h2 id="h-contact" class="sf-display-silver sf-contact-word" style="margin-top:12px;" data-sf-reveal="heading">
             <span>${escapeHtml(cfg.contactLine1)}</span><br/>
             <em class="sf-italic-accent">${escapeHtml(cfg.contactAccentWord)}</em><br/>
             <span>${escapeHtml(cfg.contactLine2)}</span>

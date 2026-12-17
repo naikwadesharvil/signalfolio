@@ -159,11 +159,12 @@ function setupScrollProgressAndNav() {
 function setupMaskedRevealsAndParallax(reducedMotion: boolean) {
   if (reducedMotion) return;
 
-  // Masked stagger reveals (animate transform & opacity only; preserve aria-label on wrappers)
   const revealNodes = Array.from(document.querySelectorAll<HTMLElement>('[data-sf-reveal]'));
+  const wordTargetsMap = new Map<HTMLElement, HTMLElement[]>();
+
   revealNodes.forEach((el) => {
     const kind = el.dataset.sfReveal;
-    if (kind === 'hero') return; // Hero displays immediately for crisp LCP
+    if (kind === 'hero') return;
 
     if (kind === 'heading' && el.children.length === 0 && el.textContent) {
       const fullText = el.textContent.trim();
@@ -175,42 +176,74 @@ function setupMaskedRevealsAndParallax(reducedMotion: boolean) {
             `<span aria-hidden="true" style="display:inline-block;overflow:hidden;vertical-align:top;margin-right:0.22em;"><span class="sf-word-inner" style="display:inline-block;">${w.replace(/</g, '&lt;')}</span></span>`,
         )
         .join('');
-      const wordSpans = el.querySelectorAll<HTMLElement>('.sf-word-inner');
-      gsap.from(wordSpans, {
-        yPercent: 105,
-        opacity: 0,
-        duration: 1.0,
-        stagger: 0.05,
-        ease: 'expo.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: el,
-          start: 'top 88%',
-          once: true,
-        },
-      });
-    } else {
-      gsap.from(el, {
-        y: 28,
-        opacity: 0,
-        duration: 0.95,
-        ease: 'expo.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: el,
-          start: 'top 88%',
-          once: true,
-        },
-      });
+      const wordSpans = Array.from(el.querySelectorAll<HTMLElement>('.sf-word-inner'));
+      wordTargetsMap.set(el, wordSpans);
     }
   });
+
+  const revealed = new WeakSet<HTMLElement>();
+  const playReveal = (el: HTMLElement) => {
+    if (revealed.has(el)) return;
+    revealed.add(el);
+    const wordSpans = wordTargetsMap.get(el);
+    if (wordSpans && wordSpans.length > 0) {
+      gsap.fromTo(
+        wordSpans,
+        { yPercent: 95, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 1.0,
+          stagger: 0.05,
+          ease: 'expo.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    } else {
+      gsap.fromTo(
+        el,
+        { y: 24, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.95,
+          ease: 'expo.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    }
+  };
+
+  if ('IntersectionObserver' in window) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const target = entry.target as HTMLElement;
+            obs.unobserve(target);
+            playReveal(target);
+          }
+        });
+      },
+      { threshold: 0.05 },
+    );
+    revealNodes.forEach((el) => {
+      if (el.dataset.sfReveal === 'hero') return;
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.95) {
+        revealed.add(el);
+      } else {
+        obs.observe(el);
+      }
+    });
+  }
 
   // Experience timeline vertical red spine draw
   const expLine = document.getElementById('sf-exp-line');
   if (expLine) {
     gsap.fromTo(
       expLine,
-      { scaleY: 0 },
+      { scaleY: 0.15 },
       {
         scaleY: 1,
         ease: 'none',
@@ -473,8 +506,6 @@ export function runSessionLoader(
   overlay.className = 'sf-loader';
   overlay.setAttribute('role', 'status');
   overlay.setAttribute('aria-label', 'Loading portfolio');
-  // Non-blocking above hero text slightly transparent so underlying LCP stays painted cleanly
-  overlay.style.background = 'rgba(5, 5, 6, 0.94)';
 
   const dotLine = document.createElement('div');
   dotLine.className = 'sf-loader-dot-line';
@@ -482,8 +513,8 @@ export function runSessionLoader(
 
   const lettersWrap = document.createElement('div');
   lettersWrap.className = 'sf-loader-letters';
+  lettersWrap.setAttribute('aria-hidden', 'true');
   const word = (payload.firstName || payload.name || 'SIGNAL').toUpperCase().slice(0, 12);
-  lettersWrap.setAttribute('aria-label', word);
   const letterSpans = [...word].map((ch) => {
     const s = document.createElement('span');
     s.setAttribute('aria-hidden', 'true');
@@ -503,19 +534,26 @@ export function runSessionLoader(
   overlay.appendChild(dotLine);
   overlay.appendChild(lettersWrap);
   overlay.appendChild(skipBtn);
-  document.body.appendChild(overlay);
+  const host = document.getElementById('sf-particle-stage');
+  if (host) {
+    host.appendChild(overlay);
+  } else {
+    overlay.style.position = 'fixed';
+    overlay.style.zIndex = '120';
+    document.body.appendChild(overlay);
+  }
 
   let closed = false;
   const finish = () => {
     if (closed) return;
     closed = true;
+    onDone();
     gsap.to(overlay, {
       opacity: 0,
-      duration: 0.4,
+      duration: 0.35,
       ease: 'power2.out',
       onComplete: () => {
         overlay.remove();
-        onDone();
       },
     });
   };
@@ -530,31 +568,31 @@ export function runSessionLoader(
   window.addEventListener('keydown', onEsc);
 
   const tl = gsap.timeline();
-  tl.to(dotLine, { width: '160px', duration: 0.42, ease: 'expo.out' })
+  tl.to(dotLine, { width: '140px', duration: 0.32, ease: 'expo.out' })
     .fromTo(
       letterSpans,
       {
         opacity: 0,
-        y: () => (Math.random() - 0.5) * 48,
-        x: () => (Math.random() - 0.5) * 32,
+        y: () => (Math.random() - 0.5) * 44,
+        x: () => (Math.random() - 0.5) * 28,
       },
       {
         opacity: 1,
         x: 0,
         y: 0,
-        duration: 0.55,
-        stagger: 0.035,
+        duration: 0.42,
+        stagger: 0.03,
         ease: 'expo.out',
       },
     )
-    .to({}, { duration: 0.45 })
+    .to({}, { duration: 0.3 })
     .call(() => {
       window.removeEventListener('keydown', onEsc);
       finish();
     });
 
-  // Strict max 2.8s safety cap (< 3s guaranteed)
-  setTimeout(finish, 2600);
+  // Strict max safety cap (< 2.2s)
+  setTimeout(finish, 2000);
 }
 
 export function initCinematicPortfolio() {
@@ -642,6 +680,7 @@ function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotio
   if (!playSection || !canvas) return;
 
   let loaded = false;
+  let mounted = false;
   let pendingStart = false;
 
   const loadChunk = () => {
@@ -653,6 +692,7 @@ function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotio
         mountBreakoutGame?: (opts: Record<string, unknown>) => () => void;
       }) => {
         if (typeof mod.mountBreakoutGame !== 'function') return;
+        mounted = true;
         mod.mountBreakoutGame({
           canvas,
           hudEl,
@@ -667,6 +707,7 @@ function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotio
           reducedMotion,
         });
         if (pendingStart && startBtn) {
+          pendingStart = false;
           startBtn.click();
         }
       })
@@ -675,16 +716,12 @@ function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotio
       });
   };
 
-  startBtn?.addEventListener(
-    'click',
-    () => {
-      if (!loaded) {
-        pendingStart = true;
-        loadChunk();
-      }
-    },
-    { once: true },
-  );
+  startBtn?.addEventListener('click', () => {
+    if (!mounted) {
+      pendingStart = true;
+      if (!loaded) loadChunk();
+    }
+  });
 
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(

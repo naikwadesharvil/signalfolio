@@ -126,11 +126,24 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
   });
 
   const skillGroups = groupSkillsByCategory(profile.skills);
-  const marqueeRowA = profile.skills;
+  const evidenceTitleById = new Map<string, string>();
+  profile.projects.forEach((p) => evidenceTitleById.set(p.id, p.name));
+  profile.experience.forEach((e) => evidenceTitleById.set(e.id, `${e.role} @ ${e.company}`));
+
+  const ensureDenseSkills = (items: typeof profile.skills) => {
+    if (items.length === 0) return items;
+    const out = [...items];
+    while (out.length < 8) {
+      out.push(...items);
+    }
+    return out.slice(0, Math.max(8, items.length));
+  };
+  const denseRowA = ensureDenseSkills(profile.skills);
+  const marqueeRowA = denseRowA;
   const marqueeRowB =
-    profile.skills.length > 1
-      ? [...profile.skills.slice(Math.ceil(profile.skills.length / 2)), ...profile.skills.slice(0, Math.ceil(profile.skills.length / 2))]
-      : profile.skills;
+    denseRowA.length > 1
+      ? [...denseRowA.slice(Math.ceil(denseRowA.length / 2)), ...denseRowA.slice(0, Math.ceil(denseRowA.length / 2))]
+      : denseRowA;
 
   const currentYear = new Date().getFullYear();
 
@@ -701,6 +714,9 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       transition: background-color 180ms ease;
     }
     .sf-acc-row:hover { background: var(--c-surface-2); }
+    .sf-acc-row:hover .sf-acc-trigger[aria-expanded="false"] .sf-acc-arrow {
+      transform: translateX(4px);
+    }
     .sf-acc-trigger {
       width: 100%;
       min-height: 60px;
@@ -1202,10 +1218,18 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
               </button>
               <div id="sf-acc-panel-${idx}" class="sf-acc-panel" ${idx === 0 ? '' : 'hidden'}>
                 ${grp.skills
-                  .map(
-                    (s) =>
-                      `<span class="sf-acc-chip">${escapeHtml(s.name)}${s.evidenceIds.length > 0 ? ` · ${s.evidenceIds.length} refs` : ''}</span>`,
-                  )
+                  .map((s) => {
+                    const linkedNames = s.evidenceIds
+                      .map((eid) => evidenceTitleById.get(eid))
+                      .filter((v): v is string => Boolean(v));
+                    const meta =
+                      linkedNames.length > 0
+                        ? ` · ${linkedNames.slice(0, 2).join(', ')}`
+                        : s.evidenceIds.length > 0
+                          ? ` · ${s.evidenceIds.length} refs`
+                          : '';
+                    return `<span class="sf-acc-chip">${escapeHtml(s.name)}<span style="color:var(--c-muted);">${escapeHtml(meta)}</span></span>`;
+                  })
                   .join('')}
               </div>
             </div>`,

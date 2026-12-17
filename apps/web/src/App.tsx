@@ -36,6 +36,9 @@ const LazyAdminPage = lazy(() =>
 const LazyEndorsePage = lazy(() =>
   import('./pages/EndorsePage.js').then((m) => ({ default: m.EndorsePage })),
 );
+const LazyReviewPage = lazy(() =>
+  import('./pages/ReviewPage.js').then((m) => ({ default: m.ReviewPage })),
+);
 
 interface MePayload {
   user: AuthUser | null;
@@ -367,6 +370,15 @@ function WorkspaceApp() {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#050506]" />}>
         <LazyEndorsePage token={endorseToken} />
+      </Suspense>
+    );
+  }
+
+  if (pathname.startsWith('/review/')) {
+    const reviewToken = pathname.slice('/review/'.length).split('/')[0] ?? '';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050506]" />}>
+        <LazyReviewPage token={reviewToken} />
       </Suspense>
     );
   }

@@ -49,6 +49,7 @@ import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
 import { ClaimsLedgerPanel } from '../components/ClaimsLedgerPanel.js';
 import { HealthScorePanel } from '../components/HealthScorePanel.js';
 import { LiveWorldEditor } from '../components/LiveWorldEditor.js';
+import { ReviewFeedbackDrawer } from '../components/ReviewFeedbackDrawer.js';
 import { VersionHistoryModal } from '../components/VersionHistoryModal.js';
 import { useChannel } from '../lib/realtime.js';
 import type { PortfolioRow } from '../types.js';
@@ -174,7 +175,7 @@ export function EditorPage({
   const [showSnapshots, setShowSnapshots] = useState(false);
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>('sec-hero');
-  const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo' | 'claims' | 'health'>('style');
+  const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo' | 'claims' | 'health' | 'review'>('style');
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [previewMode, setPreviewMode] = useState<DeliveryMode | 'world'>('recruiter');
   const [docViewMode, setDocViewMode] = useState<'draft' | 'live'>('draft');
@@ -883,7 +884,7 @@ export function EditorPage({
         {/* Right: Inspector (320px equivalent = 3 cols) */}
         <aside className="lg:col-span-3 hairline-card rounded-xl p-4 space-y-4">
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--surface-2)] p-1 text-[10px] font-mono-data">
-            {(['content', 'style', 'scene', 'seo', 'claims', 'health'] as const).map((tab) => (
+            {(['content', 'style', 'scene', 'seo', 'claims', 'health', 'review'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -1457,6 +1458,10 @@ export function EditorPage({
                 onUpdated();
               }}
             />
+          )}
+
+          {inspectorTab === 'review' && (
+            <ReviewFeedbackDrawer portfolioId={portfolioId} userId={userId} />
           )}
         </aside>
       </div>

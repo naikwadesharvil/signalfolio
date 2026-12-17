@@ -13,6 +13,7 @@ export interface FixtureExpectation {
   minProjects: number;
   minEducation: number;
   minSkills: number;
+  minActivities?: number;
   injectionFlagged?: boolean;
   expectLowConfidence?: boolean;
   role?: 'developer' | 'designer' | 'student' | 'career_changer';
@@ -31,6 +32,7 @@ export interface FixtureEvalResult {
     projects: number;
     education: number;
     skills: number;
+    activities: number;
     links: number;
   };
 }
@@ -148,11 +150,20 @@ export function scoreParsedFixture(
     failures.push(`skills: expected >= ${spec.minSkills}, got ${doc.skills.length}`);
   }
 
+  // 9b. Activities & extracurriculars (when specified)
+  if (typeof spec.minActivities === 'number') {
+    checks.activities = doc.activities.length >= spec.minActivities;
+    if (!checks.activities) {
+      failures.push(`activities: expected >= ${spec.minActivities}, got ${doc.activities.length}`);
+    }
+  }
+
   // 10. Source spans, security/prompt injection, and low-confidence honesty
   const spansOk =
     doc.experience.every((e) => Boolean(e.provenance[0]?.span)) &&
     doc.projects.every((p) => Boolean(p.provenance[0]?.span)) &&
-    doc.skills.every((s) => Boolean(s.provenance[0]?.span));
+    doc.skills.every((s) => Boolean(s.provenance[0]?.span)) &&
+    doc.activities.every((a) => Boolean(a.provenance[0]?.span));
   const injOk = !spec.injectionFlagged || parsed.injectionFlagged;
   const lowConfOk =
     !spec.expectLowConfidence ||
@@ -184,6 +195,7 @@ export function scoreParsedFixture(
       projects: doc.projects.length,
       education: doc.education.length,
       skills: doc.skills.length,
+      activities: doc.activities.length,
       links: doc.basics.links.length,
     },
   };

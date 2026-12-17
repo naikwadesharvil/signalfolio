@@ -1,0 +1,29 @@
+DEVON BROOKS
+Distributed Systems Developer & Hackathon Builder
+devon.brooks@example.invalid | github.com/devon-brooks-synth
+
+SUMMARY
+Systems builder active in collegiate hackathons, open source tooling, and cloud security certifications.
+
+EDUCATION
+B.S. Computer Engineering, Horizon Tech Institute (2021 – 2025)
+
+EXPERIENCE
+Platform Engineer, Gridworks Labs — 2025-02 – Present
+- Automated multi-cluster canary rollbacks in Go and Kubernetes.
+
+PROJECTS
+MeshGuard — Zero-trust mTLS local mesh verifier (Go, Kubernetes)
+
+CERTIFICATIONS & WORKSHOPS
+- AWS Certified Solutions Architect Associate, Amazon Web Services (2025)
+- CNCF Kubernetes Security Specialist Workshop, Linux Foundation (2024)
+
+COMPETITIONS & OPEN SOURCE
+- Grand Prize Winner — HackNorth 36-Hour Systems Challenge (2024)
+  Built WebAssembly telemetry agent with 420+ stars on GitHub.
+- Maintainer — OpenTelemetry Go Contrib, CNCF (2024 – Present)
+- Speaker — "Tracing Distributed Locks in Production", Bay Area Systems Meetup (2025)
+
+SKILLS
+Go, Kubernetes, TypeScript, WebAssembly, AWS, OpenTelemetry

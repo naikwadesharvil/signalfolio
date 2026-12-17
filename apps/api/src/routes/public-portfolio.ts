@@ -306,6 +306,7 @@ export function createPublicPortfolioRoutes(
 
     let tailoredLabel: string | undefined;
     let highlightedProjectIds: string[] | undefined;
+    let highlightedActivityIds: string[] | undefined;
     if (link.tailoredViewId) {
       const tvRows = await dbCtx.db
         .select()
@@ -315,8 +316,9 @@ export function createPublicPortfolioRoutes(
       const tv = tvRows[0];
       if (tv) {
         tailoredLabel = `${tv.jobTitle} · ${tv.company}`;
-        const sel = tv.selection as { projectIds?: string[] };
+        const sel = tv.selection as { projectIds?: string[]; activityIds?: string[] };
         highlightedProjectIds = sel.projectIds;
+        highlightedActivityIds = sel.activityIds;
       }
     }
 
@@ -344,6 +346,7 @@ export function createPublicPortfolioRoutes(
       shareToken: rawToken,
       tailoredLabel,
       highlightedProjectIds,
+      highlightedActivityIds,
       reportEndpoint: '/api/public/reports',
       reportSubdomain: port.subdomain,
     });

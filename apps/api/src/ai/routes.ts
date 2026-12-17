@@ -2,12 +2,15 @@ import { Hono } from 'hono';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import {
   critiquePortfolio,
+  draftActivityFromThreeQuestions,
   draftFromGapAnswers,
   draftRepoCaseStudy,
   getActiveProviderStatus,
   getGapQuestions,
   improveBullet,
+  parseQuickCaptureActivity,
 } from '@signalfolio/ai';
+import { ActivityTypeSchema } from '@signalfolio/schema';
 import { z } from 'zod';
 import type { DatabaseContext } from '../db/client.js';
 import { aiRuns, careerProfiles, portfolios } from '../db/schema.js';
@@ -271,6 +274,61 @@ export function createAiRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
       .set({ accepted: true })
       .where(and(eq(aiRuns.id, parsed.data.runId), eq(aiRuns.userId, user.id)));
     return c.json({ ok: true });
+  });
+
+  router.post('/activity-draft', async (c) => {
+    const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are disabled by an administrator.' }, 403);
+    }
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json({ error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota }, 429);
+    }
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        type: ActivityTypeSchema,
+        title: z.string().max(160).optional(),
+        organization: z.string().max(140).optional(),
+        answers: z.object({
+          goal: z.string().min(1).max(600),
+          role: z.string().min(1).max(400),
+          outcome: z.string().max(500).default(''),
+        }),
+        knownSkills: z.array(z.string().max(60)).max(40).optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+    const draft = await draftActivityFromThreeQuestions(parsed.data);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'activity_draft', draft.usage);
+    return c.json({ runId, draft });
+  });
+
+  router.post('/quick-capture', async (c) => {
+    const user = requireAuth(c);
+    if (!(await ensureAiEnabled())) {
+      return c.json({ error: 'ai_disabled', message: 'AI features are disabled by an administrator.' }, 403);
+    }
+    const quota = await getQuotaSummary(user.id, user.plan);
+    if (quota.remaining <= 0) {
+      return c.json({ error: 'quota_exceeded', message: 'Monthly AI quota reached.', quota }, 429);
+    }
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        rawText: z.string().min(3).max(4000),
+        urlHint: z.string().max(1000).optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', issues: parsed.error.issues }, 400);
+    }
+    const capture = await parseQuickCaptureActivity(parsed.data);
+    const runId = await enforceQuotaAndLog(user.id, user.plan, 'quick_capture', capture.usage);
+    return c.json({ runId, capture });
   });
 
   return router;

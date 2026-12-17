@@ -70,7 +70,8 @@ export const careerProfiles = pgTable('career_profiles', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   doc: jsonb('doc').$type<CareerProfileDoc>().notNull(),
-  schemaVersion: text('schema_version').default('1.0.0').notNull(),
+  schemaVersion: text('schema_version').default('1.1.0').notNull(),
+  revision: integer('revision').default(1).notNull(),
   reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

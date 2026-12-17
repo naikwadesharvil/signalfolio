@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS career_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   doc JSONB NOT NULL,
-  schema_version TEXT NOT NULL DEFAULT '1.0.0',
+  schema_version TEXT NOT NULL DEFAULT '1.1.0',
+  revision INTEGER NOT NULL DEFAULT 1,
   reviewed_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -234,6 +235,8 @@ CREATE TABLE IF NOT EXISTS portfolio_reports (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE career_profiles ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+UPDATE career_profiles SET schema_version = '1.1.0' WHERE schema_version = '1.0.0';
 ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS reporter_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE portfolio_reports ADD COLUMN IF NOT EXISTS resolution_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE portfolio_reports DROP COLUMN IF EXISTS subdomain;

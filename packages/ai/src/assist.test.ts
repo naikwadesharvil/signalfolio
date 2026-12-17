@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   MockAiProvider,
   critiquePortfolio,
+  draftActivityFromThreeQuestions,
   draftFromGapAnswers,
   draftRepoCaseStudy,
+  extractClaimsFromProfile,
   improveBullet,
+  parseQuickCaptureActivity,
   verifyClaimGrounding,
 } from './index.js';
-import { createDefaultPortfolioDoc, createEmptyCareerProfile } from '@signalfolio/schema';
+import {
+  createDefaultPortfolioDoc,
+  createEmptyCareerProfile,
+  makeProvenance,
+} from '@signalfolio/schema';
 
 describe('@signalfolio/ai (Phase A7 Evidence-Bound Assist)', () => {
   it('strengthens weak verbs without inventing unsupported numbers', async () => {
@@ -82,5 +89,64 @@ describe('@signalfolio/ai (Phase A7 Evidence-Bound Assist)', () => {
     expect(critique.aiSummary).toContain('Jordan Vance');
     expect(critique.items.some((i) => i.kind === 'ai-opinion')).toBe(true);
     expect(critique.items.some((i) => i.kind === 'deterministic')).toBe(true);
+  });
+
+  it('enforces evidence rule on invented dates, awards, rankings, and percentages in activities', async () => {
+    const grounding = verifyClaimGrounding(
+      'Won 1st place Gold prize in Jan 2026 with 95% accuracy.',
+      'Organized weekend coding meetup with peers.',
+    );
+    expect(grounding.supported).toBe(false);
+    expect(grounding.ungroundedTokens.join(' ').toLowerCase()).toContain('95%');
+    expect(grounding.ungroundedTokens.join(' ').toLowerCase()).toContain('1st');
+    expect(grounding.ungroundedTokens.join(' ').toLowerCase()).toContain('jan 2026');
+
+    const provider = new MockAiProvider();
+    const drafted = await draftActivityFromThreeQuestions(
+      {
+        type: 'club_leadership',
+        title: 'ACM Chapter President',
+        organization: 'Pacific Tech',
+        answers: {
+          goal: 'Run weekly systems talks for 120 students',
+          role: 'Chapter President',
+          outcome: 'Hosted 8 workshops in 2025',
+        },
+        knownSkills: ['TypeScript', 'Systems'],
+      },
+      provider,
+    );
+    expect(drafted.status).toBe('supported');
+    expect(drafted.impact).toContain('8');
+
+    const captured = await parseQuickCaptureActivity(
+      {
+        rawText:
+          'Subject: Congratulations! AWS Certified Cloud Practitioner awarded by Amazon Web Services in May 2025.\nhttps://credly.example.invalid/badges/123',
+      },
+      provider,
+    );
+    expect(captured.activity.type).toBe('certification');
+    expect(captured.suggestedEvidence?.url).toBe('https://credly.example.invalid/badges/123');
+    expect(captured.status).toBe('supported');
+
+    const profile = createEmptyCareerProfile('Jordan', 'jordan@example.invalid');
+    profile.activities.push({
+      id: 'act-hallucinated',
+      type: 'hackathon',
+      title: 'Local Hackathon',
+      organization: 'City Lab',
+      role: 'Builder',
+      description: 'Built prototype app.',
+      impact: 'Won 1st place out of 500 teams in 2026',
+      skills: [],
+      relatedProjectIds: [],
+      evidenceIds: [],
+      visibility: 'public',
+      order: 0,
+      provenance: makeProvenance('ai-suggested', { span: 'Built prototype app.' }),
+    });
+    const claims = extractClaimsFromProfile(profile);
+    expect(claims.some((c) => c.section === 'activities' && c.status === 'unsupported')).toBe(true);
   });
 });

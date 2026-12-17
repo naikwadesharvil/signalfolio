@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   CareerProfileDocSchema,
   makeProvenance,
@@ -23,10 +23,15 @@ import { CareerJournalPanel } from '../components/CareerJournalPanel.js';
 import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
 import type { CareerProfileRow, RevisionSummary } from '../types.js';
 
+const LazyActivitiesPanel = lazy(() =>
+  import('../components/ActivitiesPanel.js').then((m) => ({ default: m.ActivitiesPanel })),
+);
+
 type ProfileSection =
   | 'basics'
   | 'experience'
   | 'projects'
+  | 'activities'
   | 'skills'
   | 'education'
   | 'awards'
@@ -288,6 +293,7 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
     { id: 'basics', label: 'Basics' },
     { id: 'experience', label: 'Experience', count: doc.experience.length },
     { id: 'projects', label: 'Projects', count: doc.projects.length },
+    { id: 'activities', label: 'Extras & Activities', count: doc.activities?.length ?? 0 },
     { id: 'skills', label: 'Skills', count: doc.skills.length },
     { id: 'education', label: 'Education', count: doc.education.length },
     { id: 'awards', label: 'Awards', count: doc.awards.length },
@@ -1025,6 +1031,12 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
             </div>
           )}
 
+          {activeSection === 'activities' && (
+            <Suspense fallback={<Skeleton className="h-48 w-full rounded-xl" />}>
+              <LazyActivitiesPanel doc={doc} onChange={(nextDoc) => setDoc(nextDoc)} />
+            </Suspense>
+          )}
+
           {activeSection === 'journal' && (
             <CareerJournalPanel
               doc={doc}
@@ -1095,13 +1107,30 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
             )}
 
             {doc.skills.length > 0 && (
-              <div>
+              <div className="mb-4">
                 <h3 className="text-[10px] font-mono-data uppercase tracking-wider text-[var(--ink-muted)] mb-1">
                   Skills
                 </h3>
                 <div className="text-[11px] text-[var(--ink-muted)]">
                   {doc.skills.map((s) => s.name).join(', ')}
                 </div>
+              </div>
+            )}
+
+            {(doc.activities ?? []).filter((a) => a.visibility !== 'hidden').length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-[10px] font-mono-data uppercase tracking-wider text-[var(--ink-muted)]">
+                  Leadership &amp; Activities
+                </h3>
+                {(doc.activities ?? [])
+                  .filter((a) => a.visibility !== 'hidden')
+                  .slice(0, 4)
+                  .map((act) => (
+                    <div key={act.id} className="text-xs">
+                      <span className="font-semibold">{act.title}</span>
+                      {act.organization ? ` · ${act.organization}` : ''}
+                    </div>
+                  ))}
               </div>
             )}
           </aside>

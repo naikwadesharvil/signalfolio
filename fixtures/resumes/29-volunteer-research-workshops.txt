@@ -1,0 +1,26 @@
+SAMIRA PATEL
+Civic Software Engineer & Community Organizer
+samira.patel@example.invalid | https://github.com/samira-patel-synth
+
+SUMMARY
+Engineer dedicated to civic accessibility tools, undergraduate research, and technical volunteering.
+
+EDUCATION
+B.A. Computer Science & Urban Studies, Civic State University (2022 – 2026)
+
+EXPERIENCE
+Undergraduate Research Assistant, Civic Data Lab — 2024-09 – Present
+- Analyzed transit accessibility datasets across 9 metropolitan districts in Python.
+
+PROJECTS
+TransitAid — Multilingual bus stop screen reader companion (React, Python)
+
+VOLUNTEERING & CO-CURRICULAR ACTIVITIES
+- Lead Code Instructor — Civic Youth Coding Initiative (2023 – Present)
+  Taught weekly web fundamentals classes to 65 high school students across 3 neighborhood centers.
+- Co-Author — "Accessible Realtime Transit Alerts", IEEE Civic Computing Workshop (2025)
+- Community Organizer — OpenStreetMap Humanitarian Mapping Marathon (2024)
+- Recipient — Civic Fellows Undergraduate Scholarship, Civic State Foundation (2024)
+
+SKILLS
+Python, React, TypeScript, PostgreSQL, Accessibility, GIS

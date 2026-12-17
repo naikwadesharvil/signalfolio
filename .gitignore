@@ -33,4 +33,6 @@ screenshots/
 !docs/reports/review/**/*.png
 !docs/reports/cinematic/**
 !docs/reports/cinematic/**/*.png
+!docs/reports/live-worlds/**
+!docs/reports/live-worlds/**/*.png
 *.log

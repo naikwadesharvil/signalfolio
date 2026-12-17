@@ -1,9 +1,10 @@
-import type { CareerProfileDoc, ProjectItem } from '@signalfolio/schema';
+import { ACTIVITY_TYPE_LABELS, type ActivityItem, type CareerProfileDoc, type ProjectItem } from '@signalfolio/schema';
 import { escapeHtml } from '@signalfolio/renderer';
 
 export interface AtsExportOptions {
   titleSuffix?: string;
   highlightedProjectIds?: string[];
+  highlightedActivityIds?: string[];
 }
 
 export function renderAtsResumeHtml(
@@ -18,6 +19,18 @@ export function renderAtsResumeHtml(
         ...profile.projects.filter((p) => !options.highlightedProjectIds?.includes(p.id)),
       ]
     : profile.projects;
+
+  const visibleActivities: ActivityItem[] = (profile.activities ?? [])
+    .filter((a) => a.visibility !== 'hidden')
+    .sort((a, b) => a.order - b.order);
+  const orderedActivities: ActivityItem[] = options.highlightedActivityIds?.length
+    ? [
+        ...options.highlightedActivityIds
+          .map((id) => visibleActivities.find((a) => a.id === id))
+          .filter((a): a is ActivityItem => Boolean(a)),
+        ...visibleActivities.filter((a) => !options.highlightedActivityIds?.includes(a.id)),
+      ]
+    : visibleActivities;
 
   const contactParts = [
     profile.basics.email,
@@ -135,6 +148,26 @@ export function renderAtsResumeHtml(
       ? `<section>
           <h2>Skills</h2>
           <p>${profile.skills.map((s) => escapeHtml(s.name)).join(', ')}</p>
+        </section>`
+      : ''
+  }
+
+  ${
+    orderedActivities.length > 0
+      ? `<section>
+          <h2>Leadership, Extracurriculars &amp; Certifications</h2>
+          ${orderedActivities
+            .map((act) => {
+              const dateMeta = [act.startDate, act.endDate].filter(Boolean).join(' – ');
+              const meta = [ACTIVITY_TYPE_LABELS[act.type], act.organization, dateMeta].filter(Boolean).join(' | ');
+              return `<div class="entry">
+                <div class="entry-head">${escapeHtml(act.title)}${act.role ? ` — ${escapeHtml(act.role)}` : ''}</div>
+                ${meta ? `<div class="entry-meta">${escapeHtml(meta)}</div>` : ''}
+                ${act.description ? `<p>${escapeHtml(act.description)}</p>` : ''}
+                ${act.impact ? `<p>Outcome: ${escapeHtml(act.impact)}</p>` : ''}
+              </div>`;
+            })
+            .join('')}
         </section>`
       : ''
   }

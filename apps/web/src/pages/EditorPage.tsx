@@ -48,7 +48,9 @@ import {
 import { ErrorState, Skeleton, useToast } from '@signalfolio/ui';
 import { ClaimsLedgerPanel } from '../components/ClaimsLedgerPanel.js';
 import { HealthScorePanel } from '../components/HealthScorePanel.js';
+import { LiveWorldEditor } from '../components/LiveWorldEditor.js';
 import { VersionHistoryModal } from '../components/VersionHistoryModal.js';
+import { useChannel } from '../lib/realtime.js';
 import type { PortfolioRow } from '../types.js';
 
 interface SnapshotRow {
@@ -114,7 +116,9 @@ function RealQrCode({ value }: { value: string }) {
 
 interface EditorPageProps {
   portfolioId: string;
+  userId?: string;
   careerProfile: CareerProfileDoc | null;
+  careerProfileRevision?: number;
   onBack: () => void;
   onUpdated: () => void;
 }
@@ -140,6 +144,7 @@ const ALL_SECTION_KINDS: Array<{ kind: SectionKind; title: string }> = [
   { kind: 'about', title: 'About' },
   { kind: 'projects', title: 'Selected Projects' },
   { kind: 'experience', title: 'Experience' },
+  { kind: 'activities', title: 'Activities & Achievements' },
   { kind: 'skills', title: 'Skills & Evidence' },
   { kind: 'education', title: 'Education' },
   { kind: 'awards', title: 'Awards' },
@@ -148,11 +153,15 @@ const ALL_SECTION_KINDS: Array<{ kind: SectionKind; title: string }> = [
 
 export function EditorPage({
   portfolioId,
+  userId,
   careerProfile,
+  careerProfileRevision,
   onBack,
   onUpdated,
 }: EditorPageProps) {
   const { pushToast } = useToast();
+  const [liveCareerProfile, setLiveCareerProfile] = useState<CareerProfileDoc | null>(careerProfile);
+  const [liveProfileRev, setLiveProfileRev] = useState<number | undefined>(careerProfileRevision);
   const [portfolio, setPortfolio] = useState<PortfolioRow | null>(null);
   const [doc, setDoc] = useState<PortfolioDoc | null>(null);
   const [settings, setSettings] = useState<PortfolioSettings>({
@@ -167,11 +176,36 @@ export function EditorPage({
   const [selectedSectionId, setSelectedSectionId] = useState<string>('sec-hero');
   const [inspectorTab, setInspectorTab] = useState<'content' | 'style' | 'scene' | 'seo' | 'claims' | 'health'>('style');
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
-  const [previewMode, setPreviewMode] = useState<DeliveryMode>('recruiter');
+  const [previewMode, setPreviewMode] = useState<DeliveryMode | 'world'>('recruiter');
+  const [docViewMode, setDocViewMode] = useState<'draft' | 'live'>('draft');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty'>('saved');
   const [publishing, setPublishing] = useState(false);
+
+  useEffect(() => {
+    setLiveCareerProfile(careerProfile);
+  }, [careerProfile]);
+  useEffect(() => {
+    setLiveProfileRev(careerProfileRevision);
+  }, [careerProfileRevision]);
+
+  useChannel(
+    userId ? [`user:${userId}`] : [],
+    (env) => {
+      if (env.type !== 'profile.changed') return;
+      fetch('/api/career-profile', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json: { careerProfile?: { doc: CareerProfileDoc; revision: number } } | null) => {
+          if (json?.careerProfile) {
+            setLiveCareerProfile(json.careerProfile.doc);
+            setLiveProfileRev(json.careerProfile.revision);
+          }
+        })
+        .catch(() => {});
+    },
+    Boolean(userId),
+  );
 
   // Pre-publish checklist, publish success modal & share links
   const [prepublishModal, setPrepublishModal] = useState<{
@@ -596,16 +630,48 @@ export function EditorPage({
             })}
           </div>
 
-          {/* Immersive <-> Recruiter toggle */}
-          <button
-            type="button"
-            onClick={() =>
-              setPreviewMode((m) => (m === 'recruiter' ? 'immersive' : 'recruiter'))
-            }
-            className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs font-mono-data hover:border-[var(--signal)]"
-          >
-            Preview: {previewMode === 'immersive' ? '3D Immersive' : 'Recruiter 2D'} ⇄
-          </button>
+          {/* Preview mode switcher: Recruiter 2D | 3D Immersive | Live 3D World Editor */}
+          <div className="inline-flex rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] p-0.5 text-[11px] font-mono-data">
+            {(
+              [
+                ['recruiter', 'Recruiter 2D'],
+                ['immersive', '3D Immersive'],
+                ['world', 'Live 3D Editor'],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setPreviewMode(m)}
+                className={`px-2.5 py-1 rounded-md ${
+                  previewMode === m
+                    ? 'bg-[var(--signal)] text-[#09090B] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {snapshots.length > 0 && (
+            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-[11px] font-mono-data">
+              {(['draft', 'live'] as const).map((dv) => (
+                <button
+                  key={dv}
+                  type="button"
+                  onClick={() => setDocViewMode(dv)}
+                  className={`px-2 py-1 rounded-md capitalize ${
+                    docViewMode === dv
+                      ? 'bg-[var(--surface-1)] text-[var(--signal)] border border-[var(--border)]'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {dv === 'live' ? `Live v${snapshots[0]!.version}` : 'Draft'}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Quality override */}
           <select
@@ -728,61 +794,89 @@ export function EditorPage({
           <div
             className={`${frameWidth} transition-all duration-200 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] overflow-hidden`}
           >
-            {previewMode === 'recruiter' ? (
-              <iframe
-                ref={iframeRef}
-                title="Live Recruiter Preview"
-                srcDoc={PREVIEW_HOST_SRCDOC}
-                onLoad={() => {
-                  if (!doc || !careerProfile) return;
-                  const html = renderPortfolioHtml({
-                    profile: careerProfile,
-                    portfolio: doc,
-                    canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
-                    mode: 'recruiter',
-                  });
-                  iframeRef.current?.contentWindow?.postMessage(
-                    { type: 'SF_PREVIEW_HTML', html },
-                    '*',
-                  );
-                }}
-                className="w-full h-[540px] bg-[#FAFAF7]"
-              />
-            ) : doc.templateKey === 'cinematic' && careerProfile ? (
-              <iframe
-                key={`cin-${doc.worldKey ?? 'galaxy'}-${doc.cinematic?.accentPair ?? 'red-orange'}-${doc.cinematic?.fontPair ?? 'syne-jakarta'}-${doc.cinematic?.heroTreatment ?? 'photo-particles'}-${doc.cinematic?.enableGame ?? true}-${doc.cinematic?.enableMarquee ?? true}-${doc.cinematic?.gamePhrase ?? ''}-${doc.cinematic?.contactAccentWord ?? ''}`}
-                title="Live Cinematic Preview"
-                srcDoc={renderPortfolioHtml({
-                  profile: careerProfile,
-                  portfolio: doc,
-                  canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
-                  mode: 'immersive',
-                  cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
-                  gameScriptUrl: '/sf-scene/sf-game.js',
-                  worldScriptUrl: '/sf-scene/worlds/sf-worlds.js',
-                  fontBaseUrl: '/sf-fonts',
-                })}
-                className="w-full h-[540px] bg-[#050506]"
-              />
-            ) : (
-              <div className="p-4 space-y-4 h-[540px] overflow-y-auto bg-[#07080B]">
-                {sceneData && (
-                  <PortfolioStage
-                    data={sceneData}
+            {(() => {
+              const activeDoc = docViewMode === 'live' && snapshots[0] ? snapshots[0].doc : doc;
+              const profileForView = liveCareerProfile ?? careerProfile;
+              const worldChoice =
+                activeDoc.worldKey && activeDoc.worldKey !== 'none' ? activeDoc.worldKey : 'galaxy';
+
+              if (previewMode === 'world' && profileForView) {
+                return (
+                  <LiveWorldEditor
+                    profile={profileForView}
+                    worldKey={worldChoice}
                     qualitySetting={settings.qualityOverride}
-                    height={340}
+                    baseRevision={liveProfileRev}
+                    onProfileCommitted={(updatedDoc, nextRev) => {
+                      setLiveCareerProfile(updatedDoc);
+                      setLiveProfileRev(nextRev);
+                      onUpdated();
+                    }}
                   />
-                )}
-                {careerProfile && (
-                  <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                    <div className="text-lg font-semibold">{careerProfile.basics.name}</div>
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {careerProfile.basics.headline}
+                );
+              }
+              if (previewMode === 'recruiter') {
+                return (
+                  <iframe
+                    ref={iframeRef}
+                    title="Live Recruiter Preview"
+                    srcDoc={PREVIEW_HOST_SRCDOC}
+                    onLoad={() => {
+                      if (!profileForView) return;
+                      const html = renderPortfolioHtml({
+                        profile: profileForView,
+                        portfolio: activeDoc,
+                        canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
+                        mode: 'recruiter',
+                      });
+                      iframeRef.current?.contentWindow?.postMessage(
+                        { type: 'SF_PREVIEW_HTML', html },
+                        '*',
+                      );
+                    }}
+                    className="w-full h-[540px] bg-[#FAFAF7]"
+                  />
+                );
+              }
+              if (activeDoc.templateKey === 'cinematic' && profileForView) {
+                return (
+                  <iframe
+                    key={`cin-${docViewMode}-${activeDoc.worldKey ?? 'galaxy'}-${activeDoc.cinematic?.accentPair ?? 'red-orange'}-${activeDoc.cinematic?.fontPair ?? 'syne-jakarta'}-${activeDoc.cinematic?.heroTreatment ?? 'photo-particles'}-${activeDoc.cinematic?.enableGame ?? true}-${activeDoc.cinematic?.enableMarquee ?? true}-${activeDoc.cinematic?.gamePhrase ?? ''}-${activeDoc.cinematic?.contactAccentWord ?? ''}`}
+                    title="Live Cinematic Preview"
+                    srcDoc={renderPortfolioHtml({
+                      profile: profileForView,
+                      portfolio: activeDoc,
+                      canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
+                      mode: 'immersive',
+                      cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
+                      gameScriptUrl: '/sf-scene/sf-game.js',
+                      worldScriptUrl: '/sf-scene/worlds/sf-worlds.js',
+                      fontBaseUrl: '/sf-fonts',
+                    })}
+                    className="w-full h-[540px] bg-[#050506]"
+                  />
+                );
+              }
+              return (
+                <div className="p-4 space-y-4 h-[540px] overflow-y-auto bg-[#07080B]">
+                  {sceneData && (
+                    <PortfolioStage
+                      data={sceneData}
+                      qualitySetting={settings.qualityOverride}
+                      height={340}
+                    />
+                  )}
+                  {profileForView && (
+                    <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                      <div className="text-lg font-semibold">{profileForView.basics.name}</div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        {profileForView.basics.headline}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 

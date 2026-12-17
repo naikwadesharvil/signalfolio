@@ -434,7 +434,9 @@ function WorkspaceApp() {
               >
                 <LazyEditorPage
                   portfolioId={editingPortfolioId}
+                  userId={me.user.id}
                   careerProfile={overview?.careerProfile?.doc ?? null}
+                  careerProfileRevision={overview?.careerProfile?.revision}
                   onBack={() => setEditingPortfolioId(null)}
                   onUpdated={loadOverview}
                 />

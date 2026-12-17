@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ResumeDropZone, type DropZoneError } from '../components/ResumeDropZone.js';
 import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
+import { ProfileMergeDiffModal } from '../components/ProfileMergeDiffModal.js';
 import { useChannel } from '../lib/realtime.js';
 
 interface ParsedFieldConfidence {
@@ -119,6 +120,7 @@ export function ImportPage({
   const [draftDoc, setDraftDoc] = useState<CareerProfileDoc | null>(null);
   const [activeSpan, setActiveSpan] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [mergeDiffOpen, setMergeDiffOpen] = useState(false);
   const [lastScannedFile, setLastScannedFile] = useState<File | null>(null);
   const [newSkillText, setNewSkillText] = useState('');
 
@@ -818,6 +820,13 @@ export function ImportPage({
               </button>
               <button
                 type="button"
+                onClick={() => setMergeDiffOpen(true)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs hover:border-[var(--signal)]"
+              >
+                Merge with existing (Diff)
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleConfirmOnly()}
                 disabled={confirming}
                 className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs hover:border-[var(--signal)]"
@@ -1428,6 +1437,23 @@ export function ImportPage({
             </div>
           )}
         </section>
+      )}
+
+      {documentId && draftDoc && (
+        <ProfileMergeDiffModal
+          open={mergeDiffOpen}
+          documentId={documentId}
+          incomingDoc={draftDoc}
+          onClose={() => setMergeDiffOpen(false)}
+          onMerged={() => {
+            setMergeDiffOpen(false);
+            writeCheckpoint(null);
+            setStage('idle');
+            setParseResult(null);
+            setDraftDoc(null);
+            onConfirmed();
+          }}
+        />
       )}
     </div>
   );

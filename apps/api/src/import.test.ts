@@ -222,7 +222,7 @@ describe('Phase A3 & End-to-End Resume Import Pipeline', () => {
     expect(activeJson.activeJob?.documentId).toBe(asyncStart.documentId);
     expect(activeJson.activeJob?.stage).toBe('review');
 
-    // 2. Confirm-and-build selects "gallery" for a designer and adds provenance claims
+    // 2. Confirm-and-build selects "cinematic" flagship default and adds provenance claims
     const buildRes = await app.request(`/api/import/${asyncStart.documentId}/confirm-and-build`, {
       method: 'POST',
       headers: { cookie, 'content-type': 'application/json' },
@@ -234,8 +234,8 @@ describe('Phase A3 & End-to-End Resume Import Pipeline', () => {
       autoBuild: { detectedRole: string; templateKey: string };
     };
     expect(buildJson.autoBuild.detectedRole).toBe('designer');
-    expect(buildJson.autoBuild.templateKey).toBe('gallery');
-    expect(buildJson.portfolio.draftDoc.templateKey).toBe('gallery');
+    expect(buildJson.autoBuild.templateKey).toBe('cinematic');
+    expect(buildJson.portfolio.draftDoc.templateKey).toBe('cinematic');
     expect(buildJson.portfolio.draftDoc.claims.length).toBeGreaterThan(0);
 
     // 3. Paste-text fallback & Cancel flow

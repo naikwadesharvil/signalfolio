@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { ResumeDropZone, type DropZoneError } from '../components/ResumeDropZone.js';
+import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
 
 interface ParsedFieldConfidence {
   field: string;
@@ -469,7 +470,7 @@ export function ImportPage({
       setParseResult(null);
       setDraftDoc(null);
       pushToast({
-        title: `Portfolio built (${json.autoBuild?.templateKey ?? 'constellation'} 3D)`,
+        title: `Portfolio built (${json.autoBuild?.templateKey ?? 'cinematic'} flagship)`,
         description: json.autoBuild?.reason,
         tone: 'ok',
       });
@@ -923,6 +924,22 @@ export function ImportPage({
                   />
                 </label>
               </div>
+
+              {/* Optional Portrait Upload Step (EXIF-stripped) */}
+              <PortraitUploadPanel
+                compact
+                portrait={draftDoc.basics.portrait}
+                personName={draftDoc.basics.name || 'Candidate'}
+                onChange={(nextPortrait) =>
+                  setDraftDoc({
+                    ...draftDoc,
+                    basics: {
+                      ...draftDoc.basics,
+                      portrait: nextPortrait,
+                    },
+                  })
+                }
+              />
 
               {/* Experience (Edit, Add, Remove, Reorder) */}
               <div className="space-y-2.5">

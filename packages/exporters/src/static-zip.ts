@@ -12,12 +12,23 @@ export interface StaticSiteZipOptions {
   portfolio: PortfolioDoc;
   canonicalUrl: string;
   sceneBundleBytes?: Uint8Array | Buffer | null;
+  cinematicBundleBytes?: Uint8Array | Buffer | null;
+  gameBundleBytes?: Uint8Array | Buffer | null;
+  fontFiles?: Record<string, Uint8Array | Buffer>;
 }
 
 export async function exportStaticSiteZipBuffer(
   options: StaticSiteZipOptions,
 ): Promise<Buffer> {
-  const { profile, portfolio, canonicalUrl, sceneBundleBytes } = options;
+  const {
+    profile,
+    portfolio,
+    canonicalUrl,
+    sceneBundleBytes,
+    cinematicBundleBytes,
+    gameBundleBytes,
+    fontFiles,
+  } = options;
   const zip = new JSZip();
 
   const indexHtml = renderPortfolioHtml({
@@ -25,6 +36,10 @@ export async function exportStaticSiteZipBuffer(
     portfolio,
     canonicalUrl,
     mode: portfolio.defaultMode,
+    sceneScriptUrl: './sf-scene/sf-scene.js',
+    cinematicScriptUrl: portfolio.templateKey === 'cinematic' ? './sf-scene/sf-cinematic.js' : undefined,
+    gameScriptUrl: './sf-scene/sf-game.js',
+    fontBaseUrl: './sf-fonts',
   });
 
   const recruiterHtml = renderPortfolioHtml({
@@ -32,6 +47,7 @@ export async function exportStaticSiteZipBuffer(
     portfolio,
     canonicalUrl: `${canonicalUrl.replace(/\/$/, '')}/recruiter.html`,
     mode: 'recruiter',
+    fontBaseUrl: './sf-fonts',
   });
 
   zip.file('index.html', indexHtml);
@@ -44,6 +60,19 @@ export async function exportStaticSiteZipBuffer(
   if (sceneBundleBytes && sceneBundleBytes.byteLength > 0) {
     zip.file('sf-scene/sf-scene.js', sceneBundleBytes);
   }
+  if (cinematicBundleBytes && cinematicBundleBytes.byteLength > 0) {
+    zip.file('sf-scene/sf-cinematic.js', cinematicBundleBytes);
+  }
+  if (gameBundleBytes && gameBundleBytes.byteLength > 0) {
+    zip.file('sf-scene/sf-game.js', gameBundleBytes);
+  }
+  if (fontFiles) {
+    for (const [name, buf] of Object.entries(fontFiles)) {
+      if (buf && buf.byteLength > 0) {
+        zip.file(`sf-fonts/${name}`, buf);
+      }
+    }
+  }
 
   zip.file(
     'README.txt',
@@ -52,15 +81,18 @@ export async function exportStaticSiteZipBuffer(
       `Template: ${portfolio.templateKey} (${portfolio.defaultMode} default)`,
       '',
       'Files included:',
-      '  - index.html          Primary portfolio entrypoint',
-      '  - recruiter.html      Zero-JS paper-style Recruiter view',
-      '  - og.svg              OpenGraph card',
-      '  - sitemap.xml         Sitemap',
-      '  - robots.txt          Robots directives',
-      '  - career-profile.json JSON Resume 1.0 export',
-      sceneBundleBytes ? '  - sf-scene/sf-scene.js Progressive 3D WebGL bundle' : '',
+      '  - index.html               Primary portfolio entrypoint',
+      '  - recruiter.html           Zero-JS paper-style Recruiter view',
+      '  - og.svg                   OpenGraph card',
+      '  - sitemap.xml              Sitemap',
+      '  - robots.txt               Robots directives',
+      '  - career-profile.json      JSON Resume 1.0 export',
+      sceneBundleBytes ? '  - sf-scene/sf-scene.js     Progressive 3D WebGL bundle' : '',
+      cinematicBundleBytes ? '  - sf-scene/sf-cinematic.js Cinematic particle, reveal & smooth scroll runtime' : '',
+      gameBundleBytes ? '  - sf-scene/sf-game.js      Lazy Play Breakout mini-game chunk' : '',
+      fontFiles && Object.keys(fontFiles).length > 0 ? '  - sf-fonts/*.woff2         Self-hosted display/body font subsets (offline ready)' : '',
       '',
-      'Host this folder on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static web server.',
+      'Host this folder on GitHub Pages, Cloudflare Pages, Netlify, Vercel, or any static file host.',
     ]
       .filter(Boolean)
       .join('\n'),

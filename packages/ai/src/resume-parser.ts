@@ -210,10 +210,8 @@ export function detectCandidateRole(doc: CareerProfileDoc): DetectedCandidateRol
   return 'developer';
 }
 
-export function recommendTemplateForRole(role: DetectedCandidateRole): TemplateKey {
-  if (role === 'designer') return 'gallery';
-  if (role === 'student' || role === 'career_changer') return 'path';
-  return 'constellation';
+export function recommendTemplateForRole(_role: DetectedCandidateRole): TemplateKey {
+  return 'cinematic';
 }
 
 export function parseResumeText(rawText: string, sourceRef = 'resume-upload'): ParsedResumeResult {

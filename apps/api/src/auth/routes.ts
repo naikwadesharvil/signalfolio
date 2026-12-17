@@ -181,7 +181,7 @@ export function createAuthRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const defaultTemplate = await dbCtx.db
       .select()
       .from(templates)
-      .where(eq(templates.key, 'constellation'))
+      .where(eq(templates.key, 'cinematic'))
       .limit(1);
 
     if (careerProfile) {
@@ -191,7 +191,7 @@ export function createAuthRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
         title: `${createdUser.name} Portfolio`,
         subdomain: handle,
         templateId: defaultTemplate[0]?.id ?? null,
-        draftDoc: createDefaultPortfolioDoc(`${createdUser.name} Portfolio`, 'constellation'),
+        draftDoc: createDefaultPortfolioDoc(`${createdUser.name} Portfolio`, 'cinematic'),
         settings: { qualityOverride: 'auto', enable3D: true },
         status: 'draft',
       });

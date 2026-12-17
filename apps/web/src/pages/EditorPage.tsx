@@ -3,6 +3,9 @@ import QRCode from 'qrcode';
 import type {
   CameraMode,
   CareerProfileDoc,
+  CinematicAccentPair,
+  CinematicFontPair,
+  CinematicHeroTreatment,
   DeliveryMode,
   DensitySetting,
   MotionIntensity,
@@ -12,7 +15,12 @@ import type {
   SectionKind,
   TemplateKey,
 } from '@signalfolio/schema';
-import { renderPortfolioHtml } from '@signalfolio/renderer';
+import {
+  CINEMATIC_ACCENT_PAIRS,
+  CINEMATIC_FONT_PAIRS,
+  renderPortfolioHtml,
+  resolveCinematicConfig,
+} from '@signalfolio/renderer';
 import { PortfolioStage, type QualitySetting, type SceneData } from '@signalfolio/scenes';
 import {
   ArrowDown,
@@ -314,6 +322,8 @@ export function EditorPage({
 
   const sceneData = useMemo<SceneData | null>(() => {
     if (!doc || !careerProfile) return null;
+    const cin = resolveCinematicConfig(doc.cinematic);
+    const accent = CINEMATIC_ACCENT_PAIRS[cin.accentPair];
     return {
       templateKey: doc.templateKey,
       palette: doc.palette,
@@ -322,6 +332,12 @@ export function EditorPage({
       cameraMode: doc.cameraMode,
       name: careerProfile.basics.name,
       headline: careerProfile.basics.headline,
+      portrait: careerProfile.basics.portrait ?? null,
+      cinematic: {
+        structColor: accent.struct,
+        accentColor: accent.accent,
+        heroTreatment: cin.heroTreatment,
+      },
       projects: careerProfile.projects.map((p) => ({
         id: p.id,
         name: p.name,
@@ -731,6 +747,21 @@ export function EditorPage({
                 }}
                 className="w-full h-[540px] bg-[#FAFAF7]"
               />
+            ) : doc.templateKey === 'cinematic' && careerProfile ? (
+              <iframe
+                key={`cin-${doc.cinematic?.accentPair ?? 'red-orange'}-${doc.cinematic?.fontPair ?? 'syne-jakarta'}-${doc.cinematic?.heroTreatment ?? 'photo-particles'}-${doc.cinematic?.enableGame ?? true}-${doc.cinematic?.enableMarquee ?? true}-${doc.cinematic?.gamePhrase ?? ''}-${doc.cinematic?.contactAccentWord ?? ''}`}
+                title="Live Cinematic Preview"
+                srcDoc={renderPortfolioHtml({
+                  profile: careerProfile,
+                  portfolio: doc,
+                  canonicalUrl: `http://${portfolio.subdomain}.localhost:5173`,
+                  mode: 'immersive',
+                  cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
+                  gameScriptUrl: '/sf-scene/sf-game.js',
+                  fontBaseUrl: '/sf-fonts',
+                })}
+                className="w-full h-[540px] bg-[#050506]"
+              />
             ) : (
               <div className="p-4 space-y-4 h-[540px] overflow-y-auto bg-[#07080B]">
                 {sceneData && (
@@ -882,13 +913,77 @@ export function EditorPage({
                   <option value="immersive">Immersive mode (3D)</option>
                 </select>
               </label>
+
+              {doc.templateKey === 'cinematic' && (() => {
+                const cin = resolveCinematicConfig(doc.cinematic);
+                return (
+                  <div className="pt-3 border-t border-[var(--border)] space-y-3">
+                    <div className="font-mono-data text-[10px] uppercase tracking-wider text-[var(--signal)]">
+                      Cinematic Typography &amp; Accents
+                    </div>
+                    <div className="space-y-1.5">
+                      <span className="text-[var(--text-muted)] block">Curated Accent Pair</span>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {(Object.keys(CINEMATIC_ACCENT_PAIRS) as CinematicAccentPair[]).map((k) => {
+                          const pair = CINEMATIC_ACCENT_PAIRS[k];
+                          const active = cin.accentPair === k;
+                          return (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() =>
+                                applyDocChange((prev) => ({
+                                  ...prev,
+                                  cinematic: { ...resolveCinematicConfig(prev.cinematic), accentPair: k },
+                                }))
+                              }
+                              className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-left text-[11px] ${
+                                active ? 'border-[var(--signal)] bg-[var(--surface-2)]' : 'border-[var(--border)]'
+                              }`}
+                            >
+                              <span>{pair.label}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pair.struct }} />
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pair.accent }} />
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <label className="block space-y-1">
+                      <span className="text-[var(--text-muted)]">Display Font Pair</span>
+                      <select
+                        value={cin.fontPair}
+                        onChange={(e) =>
+                          applyDocChange((prev) => ({
+                            ...prev,
+                            cinematic: {
+                              ...resolveCinematicConfig(prev.cinematic),
+                              fontPair: e.target.value as CinematicFontPair,
+                            },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                      >
+                        {(Object.keys(CINEMATIC_FONT_PAIRS) as CinematicFontPair[]).map((fk) => (
+                          <option key={fk} value={fk}>
+                            {CINEMATIC_FONT_PAIRS[fk].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
           {inspectorTab === 'scene' && (
             <div className="space-y-3 text-xs">
               <label className="block space-y-1">
-                <span className="text-[var(--text-muted)]">Curated 3D Template</span>
+                <span className="text-[var(--text-muted)]">Curated Template</span>
                 <select
                   value={doc.templateKey}
                   onChange={(e) =>
@@ -899,11 +994,101 @@ export function EditorPage({
                   }
                   className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
                 >
-                  <option value="constellation">Constellation (Skills & Projects)</option>
-                  <option value="path">Path (Timeline Route)</option>
-                  <option value="gallery">Gallery (Framed Rooms)</option>
+                  <option value="cinematic">Cinematic (Flagship Particles &amp; Plates)</option>
+                  <option value="constellation">Constellation (Skills &amp; Projects 3D)</option>
+                  <option value="path">Path (Timeline Route 3D)</option>
+                  <option value="gallery">Gallery (Framed Rooms 3D)</option>
                 </select>
               </label>
+
+              {doc.templateKey === 'cinematic' && (() => {
+                const cin = resolveCinematicConfig(doc.cinematic);
+                const updateCin = (patch: Partial<typeof cin>) =>
+                  applyDocChange((prev) => ({
+                    ...prev,
+                    cinematic: { ...resolveCinematicConfig(prev.cinematic), ...patch },
+                  }));
+                return (
+                  <div className="space-y-3 pt-2 border-t border-[var(--border)]">
+                    <label className="block space-y-1">
+                      <span className="text-[var(--text-muted)]">Hero visual treatment</span>
+                      <select
+                        value={cin.heroTreatment}
+                        onChange={(e) =>
+                          updateCin({ heroTreatment: e.target.value as CinematicHeroTreatment })
+                        }
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                      >
+                        <option value="photo-particles">Photo particles (falls back to name)</option>
+                        <option value="name-particles">Kinetic name particles only</option>
+                      </select>
+                    </label>
+
+                    <div className="space-y-1.5">
+                      {[
+                        ['enableLoader', 'Enable first-visit intro loader'] as const,
+                        ['enableMarquee', 'Enable expertise marquee'] as const,
+                        ['enableGame', 'Enable Play Breakout section'] as const,
+                      ].map(([key, label]) => (
+                        <label key={key} className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                          <span className="text-[var(--text)]">{label}</span>
+                          <input
+                            type="checkbox"
+                            checked={cin[key]}
+                            onChange={(e) => updateCin({ [key]: e.target.checked })}
+                            className="accent-[var(--signal)]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+
+                    {cin.enableGame && (
+                      <label className="block space-y-1">
+                        <span className="text-[var(--text-muted)]">Play phrase (max 24 chars)</span>
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={cin.gamePhrase}
+                          onChange={(e) => updateCin({ gamePhrase: e.target.value.toUpperCase() })}
+                          placeholder="Default: derived from name"
+                          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 font-mono-data"
+                        />
+                      </label>
+                    )}
+
+                    <div className="space-y-1.5 pt-1 border-t border-[var(--border)]">
+                      <span className="text-[var(--text-muted)] block">Contact stacked statement</span>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        aria-label="Contact opening line"
+                        value={cin.contactLine1}
+                        onChange={(e) => updateCin({ contactLine1: e.target.value })}
+                        placeholder="Let's build"
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1"
+                      />
+                      <input
+                        type="text"
+                        maxLength={40}
+                        aria-label="Contact italic accent word"
+                        value={cin.contactAccentWord}
+                        onChange={(e) => updateCin({ contactAccentWord: e.target.value })}
+                        placeholder="something"
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 italic"
+                      />
+                      <input
+                        type="text"
+                        maxLength={60}
+                        aria-label="Contact closing line"
+                        value={cin.contactLine2}
+                        onChange={(e) => updateCin({ contactLine2: e.target.value })}
+                        placeholder="worth remembering."
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <label className="block space-y-1">
                 <span className="text-[var(--text-muted)]">Motion intensity</span>
@@ -1237,7 +1422,11 @@ export function EditorPage({
                   {ch.passed ? (
                     <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0 mt-0.5" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
+                    <AlertCircle
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        ch.blocking ? 'text-[var(--danger)]' : 'text-[var(--warn)]'
+                      }`}
+                    />
                   )}
                   <div>
                     <div className="font-medium">{ch.label}</div>

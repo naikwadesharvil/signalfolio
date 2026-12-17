@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import {
@@ -6,6 +7,7 @@ import {
   createDefaultPortfolioDoc,
   makeProvenance,
   type CareerProfileDoc,
+  type PortraitData,
   type TemplateKey,
 } from '@signalfolio/schema';
 import { createDatabase, type DatabaseContext } from './client.js';
@@ -25,6 +27,59 @@ import { hashPassword } from '../auth/crypto.js';
 import { ensureAdminAccount } from '../admin/create-admin.js';
 import { DEFAULT_FEATURE_SWITCHES, DEFAULT_QUOTA_OVERRIDES } from '../lib/system-settings.js';
 
+function buildSyntheticMonochromePortrait(personName: string): PortraitData {
+  const bytes: number[] = [];
+  const dots: string[] = [];
+  for (let gy = 14; gy <= 284; gy += 6) {
+    for (let gx = 20; gx <= 220; gx += 6) {
+      const nx = (gx - 120) / 100;
+      const headDx = (gx - 120) / 42;
+      const headDy = (gy - 96) / 52;
+      const inHead = headDx * headDx + headDy * headDy <= 1.0;
+
+      const neckDx = (gx - 120) / 18;
+      const inNeck = gy >= 136 && gy <= 178 && neckDx * neckDx <= 1.0;
+
+      const shoulderDx = (gx - 120) / 86;
+      const shoulderDy = (gy - 255) / 84;
+      const inShoulders = gy >= 170 && shoulderDx * shoulderDx + shoulderDy * shoulderDy <= 1.0;
+
+      if (inHead || inNeck || inShoulders) {
+        // Dramatic top-left key lighting & halftone rim dropoff
+        const light = Math.max(
+          0.16,
+          Math.min(
+            1,
+            0.85 - (gy / 300) * 0.42 - nx * 0.28 + Math.sin(gx * 0.12 + gy * 0.12) * 0.08,
+          ),
+        );
+        const lumByte = Math.round(light * 255);
+        bytes.push(Math.round((gx / 239) * 255), Math.round((gy / 299) * 255), lumByte);
+        if (lumByte > 72) {
+          const r = (0.7 + light * 1.9).toFixed(2);
+          dots.push(
+            `<circle cx="${gx}" cy="${gy}" r="${r}" fill="#F4F4F5" fill-opacity="${(0.25 + light * 0.7).toFixed(2)}"/>`,
+          );
+        }
+      }
+    }
+  }
+  const pointsB64 = Buffer.from(bytes).toString('base64');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 300" width="240" height="300"><rect width="240" height="300" fill="#050506"/>${dots.join('')}</svg>`;
+  const halftoneWebp = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  return {
+    pointsB64,
+    pointCount: Math.floor(bytes.length / 3),
+    width: 240,
+    height: 300,
+    focusX: 0.5,
+    focusY: 0.34,
+    halftoneWebp,
+    alt: `${personName} synthetic halftone silhouette portrait`,
+    updatedAt: '2026-12-17T00:00:00.000Z',
+  };
+}
+
 function buildJordanProfile(): CareerProfileDoc {
   const imp = makeProvenance('imported', { ref: 'jordan-resume.pdf', confidence: 0.96 });
   const gh = makeProvenance('github', { ref: 'github.com/jordan-vance-synth', confidence: 1 });
@@ -38,6 +93,7 @@ function buildJordanProfile(): CareerProfileDoc {
       email: 'jordan.vance@example.invalid',
       location: 'Seattle, WA',
       website: 'https://jordan-vance.example.invalid',
+      portrait: buildSyntheticMonochromePortrait('Jordan Vance'),
       links: [
         {
           id: 'link-gh',
@@ -470,6 +526,15 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
     // 1. Seed templates
   const templateRows = [
     {
+      key: 'cinematic',
+      name: 'Cinematic',
+      version: '1.0.0',
+      kind: '3d',
+      minPlan: 'free',
+      isActive: true,
+      configSchema: { description: 'Dark editorial showcase with WebGL2 particle hero, generative project plates, and Play mini-game.' },
+    },
+    {
       key: 'constellation',
       name: 'Constellation',
       version: '1.0.0',
@@ -634,6 +699,58 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
           .where(eq(portfolios.id, port.id));
       }
 
+      // Also publish each sample persona in the flagship Cinematic template
+      const cinSub = `${spec.subdomain}-cinematic`;
+      const cinDoc = createDefaultPortfolioDoc(`${spec.profile.basics.name}`, 'cinematic');
+      cinDoc.defaultMode = 'immersive';
+      cinDoc.cinematic = {
+        accentPair: spec.subdomain === 'mateo' ? 'crimson-amber' : spec.subdomain === 'priya' ? 'ruby-cyan' : 'red-orange',
+        fontPair: spec.subdomain === 'mateo' ? 'bricolage-jakarta' : spec.subdomain === 'priya' ? 'space-inter' : 'syne-jakarta',
+        heroTreatment: spec.profile.basics.portrait ? 'photo-particles' : 'name-particles',
+        enableLoader: true,
+        enableMarquee: true,
+        enableGame: true,
+        gamePhrase: '',
+        contactLine1: "Let's build",
+        contactAccentWord: 'something',
+        contactLine2: 'worth remembering.',
+      };
+      const [cinPort] = await dbCtx.db
+        .insert(portfolios)
+        .values({
+          userId: u.id,
+          careerProfileId: cp.id,
+          title: `${spec.profile.basics.name} · Cinematic`,
+          subdomain: cinSub,
+          templateId: insertedTemplates.get('cinematic') ?? null,
+          draftDoc: cinDoc,
+          settings: { qualityOverride: 'auto', enable3D: true },
+          status: 'published',
+        })
+        .returning();
+      if (cinPort) {
+        const [cinSnap] = await dbCtx.db
+          .insert(portfolioSnapshots)
+          .values({
+            portfolioId: cinPort.id,
+            userId: u.id,
+            version: 1,
+            doc: cinDoc,
+            renderManifest: {
+              subdomain: cinSub,
+              templateKey: 'cinematic',
+              profileSnapshot: spec.profile,
+            },
+          })
+          .returning();
+        if (cinSnap) {
+          await dbCtx.db
+            .update(portfolios)
+            .set({ currentSnapshotId: cinSnap.id })
+            .where(eq(portfolios.id, cinPort.id));
+        }
+      }
+
       // Seed initial privacy-friendly analytics rollup for demo user
       if (spec.isDemo) {
         const today = new Date();
@@ -724,6 +841,81 @@ export async function ensureSeeded(dbCtx: DatabaseContext): Promise<void> {
         status: 'open',
       });
     }
+  }
+
+  // 6. Optional local git-ignored showcase (seed/private/profile.json) if supplied on disk
+  try {
+    const privatePath = path.resolve(process.cwd(), '../../seed/private/profile.json');
+    if (fs.existsSync(privatePath)) {
+      const rawJson = JSON.parse(fs.readFileSync(privatePath, 'utf-8')) as unknown;
+      const parsedPriv = CareerProfileDocSchema.safeParse(rawJson);
+      if (parsedPriv.success) {
+        const demoRows = await dbCtx.db
+          .select()
+          .from(users)
+          .where(eq(users.email, 'demo@signalfolio.local'))
+          .limit(1);
+        const demoUser = demoRows[0];
+        if (demoUser) {
+          const existingPriv = await dbCtx.db
+            .select({ id: portfolios.id })
+            .from(portfolios)
+            .where(eq(portfolios.subdomain, 'owner-showcase'))
+            .limit(1);
+          if (existingPriv.length === 0) {
+            const [privCp] = await dbCtx.db
+              .insert(careerProfiles)
+              .values({
+                userId: demoUser.id,
+                doc: parsedPriv.data,
+                schemaVersion: SCHEMA_VERSION,
+                reviewedAt: new Date(),
+              })
+              .returning();
+            if (privCp) {
+              const privDoc = createDefaultPortfolioDoc(parsedPriv.data.basics.name, 'cinematic');
+              privDoc.defaultMode = 'immersive';
+              const [privPort] = await dbCtx.db
+                .insert(portfolios)
+                .values({
+                  userId: demoUser.id,
+                  careerProfileId: privCp.id,
+                  title: `${parsedPriv.data.basics.name} · Private Showcase`,
+                  subdomain: 'owner-showcase',
+                  draftDoc: privDoc,
+                  settings: { qualityOverride: 'auto', enable3D: true },
+                  status: 'published',
+                })
+                .returning();
+              if (privPort) {
+                const [privSnap] = await dbCtx.db
+                  .insert(portfolioSnapshots)
+                  .values({
+                    portfolioId: privPort.id,
+                    userId: demoUser.id,
+                    version: 1,
+                    doc: privDoc,
+                    renderManifest: {
+                      subdomain: 'owner-showcase',
+                      templateKey: 'cinematic',
+                      profileSnapshot: parsedPriv.data,
+                    },
+                  })
+                  .returning();
+                if (privSnap) {
+                  await dbCtx.db
+                    .update(portfolios)
+                    .set({ currentSnapshotId: privSnap.id })
+                    .where(eq(portfolios.id, privPort.id));
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore missing or unreadable local private seed
   }
 
   // Update seed_version marker

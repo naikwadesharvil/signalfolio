@@ -104,5 +104,25 @@ describe('@signalfolio/exporters (Phase A4 + B7 Exports)', () => {
     expect(siteZip.file('sf-scene/sf-scene.js')).toBeTruthy();
     const indexHtml = await siteZip.file('index.html')!.async('string');
     expect(indexHtml).toContain('Jordan Vance');
+
+    // Cinematic offline ZIP bundle includes self-hosted fonts & lazy chunks
+    const cinPort = createDefaultPortfolioDoc('Jordan Vance', 'cinematic');
+    cinPort.defaultMode = 'immersive';
+    const cinZipBytes = await exportStaticSiteZipBuffer({
+      profile,
+      portfolio: cinPort,
+      canonicalUrl: 'https://demo-cinematic.example.invalid',
+      sceneBundleBytes: Buffer.from('// scene'),
+      cinematicBundleBytes: Buffer.from('// cinematic'),
+      gameBundleBytes: Buffer.from('// game'),
+      fontFiles: { 'syne-latin-800-normal.woff2': Buffer.from('fontbytes') },
+    });
+    const cinZip = await JSZip.loadAsync(cinZipBytes);
+    expect(cinZip.file('sf-scene/sf-cinematic.js')).toBeTruthy();
+    expect(cinZip.file('sf-scene/sf-game.js')).toBeTruthy();
+    expect(cinZip.file('sf-fonts/syne-latin-800-normal.woff2')).toBeTruthy();
+    const cinHtml = await cinZip.file('index.html')!.async('string');
+    expect(cinHtml).toContain('./sf-scene/sf-cinematic.js');
+    expect(cinHtml).toContain('./sf-fonts/syne-latin-800-normal.woff2');
   });
 });

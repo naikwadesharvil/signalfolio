@@ -1,6 +1,6 @@
 export type QualityTier = 'high' | 'medium' | 'low';
 export type QualitySetting = 'auto' | QualityTier;
-export type SceneTemplateKey = 'constellation' | 'path' | 'gallery';
+export type SceneTemplateKey = 'cinematic' | 'constellation' | 'path' | 'gallery';
 export type ScenePaletteKey = 'signal-lime' | 'electric-cool' | 'amber-forge' | 'crimson-pulse';
 export type SceneDensity = 'compact' | 'balanced' | 'spacious';
 export type SceneMotionIntensity = 'subtle' | 'standard' | 'cinematic';

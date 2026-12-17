@@ -110,6 +110,20 @@ export const JournalEntrySchema = z.object({
 
 export type JournalEntry = z.infer<typeof JournalEntrySchema>;
 
+export const PortraitDataSchema = z.object({
+  pointsB64: z.string().max(120000),
+  pointCount: z.number().int().min(0).max(16000),
+  width: z.number().int().positive().max(1024),
+  height: z.number().int().positive().max(1024),
+  focusX: z.number().min(0).max(1).default(0.5),
+  focusY: z.number().min(0).max(1).default(0.35),
+  halftoneWebp: z.string().max(180000).optional(),
+  alt: z.string().max(240).default(''),
+  updatedAt: z.string().optional(),
+});
+
+export type PortraitData = z.infer<typeof PortraitDataSchema>;
+
 export const CareerBasicsSchema = z.object({
   name: z.string().min(1).max(120),
   headline: z.string().max(200).default(''),
@@ -119,6 +133,7 @@ export const CareerBasicsSchema = z.object({
   location: z.string().max(120).optional(),
   website: z.string().url().optional().or(z.literal('')),
   links: z.array(SocialLinkSchema).default([]),
+  portrait: PortraitDataSchema.optional(),
   provenance: z.array(ProvenanceEntrySchema).default([]),
 });
 

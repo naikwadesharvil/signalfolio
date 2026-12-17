@@ -23,7 +23,9 @@ import type { StorageAdapter } from '../storage/adapter.js';
 import { hashToken, verifyPassword } from '../auth/crypto.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const sceneBundlePath = path.resolve(__dirname, '../../../../packages/scenes/dist-bundle/sf-scene.js');
+const sceneBundleDir = path.resolve(__dirname, '../../../../packages/scenes/dist-bundle');
+const sceneBundlePath = path.join(sceneBundleDir, 'sf-scene.js');
+const rendererFontsDir = path.resolve(__dirname, '../../../../packages/renderer/assets/fonts');
 
 export function extractSubdomainFromHost(hostHeader: string | undefined): string | null {
   if (!hostHeader) return null;
@@ -141,6 +143,12 @@ export function createPublicPortfolioRoutes(
       mode,
       ogImageUrl: `${canonicalUrl.replace(/\/+$/, '')}/og.svg`,
       sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
+      cinematicScriptUrl:
+        mode === 'immersive' && bundle.portfolioDoc.templateKey === 'cinematic'
+          ? '/sf-scene/sf-cinematic.js'
+          : undefined,
+      gameScriptUrl: '/sf-scene/sf-game.js',
+      fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       reportEndpoint: '/api/public/reports',
       reportSubdomain: subdomain,
@@ -150,7 +158,25 @@ export function createPublicPortfolioRoutes(
     return c.html(html);
   }
 
-  // Lazy 3D hydration bundle
+  // Self-hosted subset WOFF2 fonts (Cinematic template)
+  async function serveFontFile(c: Context) {
+    const file = path.basename(c.req.param('file') ?? '');
+    if (!/^[a-z0-9-]+\.woff2$/i.test(file)) {
+      return c.text('Not found', 404);
+    }
+    try {
+      const buf = await fs.readFile(path.join(rendererFontsDir, file));
+      c.header('Content-Type', 'font/woff2');
+      c.header('Cache-Control', 'public, max-age=31536000, immutable');
+      return c.body(buf);
+    } catch {
+      return c.text('Not found', 404);
+    }
+  }
+  router.get('/sf-fonts/:file', serveFontFile);
+  router.get('/p/:subdomain/sf-fonts/:file', serveFontFile);
+
+  // Lazy 3D & Cinematic hydration bundles
   router.get('/sf-scene/sf-scene.js', async (c) => {
     try {
       const code = await fs.readFile(sceneBundlePath, 'utf-8');
@@ -159,6 +185,26 @@ export function createPublicPortfolioRoutes(
       return c.body(code);
     } catch {
       return c.text('// Run pnpm build to generate sf-scene.js', 404);
+    }
+  });
+  router.get('/sf-scene/sf-cinematic.js', async (c) => {
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'sf-cinematic.js'), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// Run pnpm build to generate sf-cinematic.js', 404);
+    }
+  });
+  router.get('/sf-scene/sf-game.js', async (c) => {
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'sf-game.js'), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// Run pnpm build to generate sf-game.js', 404);
     }
   });
 
@@ -288,6 +334,12 @@ export function createPublicPortfolioRoutes(
       mode,
       ogImageUrl: `${origin}/p/${port.subdomain}/og.svg`,
       sceneScriptUrl: mode === 'immersive' ? '/sf-scene/sf-scene.js' : undefined,
+      cinematicScriptUrl:
+        mode === 'immersive' && bundle.portfolioDoc.templateKey === 'cinematic'
+          ? '/sf-scene/sf-cinematic.js'
+          : undefined,
+      gameScriptUrl: '/sf-scene/sf-game.js',
+      fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       shareToken: rawToken,
       tailoredLabel,

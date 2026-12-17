@@ -17,6 +17,9 @@ coverage/
 uploads/
 storage/
 
+# Private local showcase seeds (never committed)
+seed/private/
+
 # Playwright reports, screenshots & logs
 playwright-report/
 test-results/
@@ -28,4 +31,6 @@ screenshots/
 !docs/reports/admin/**/*.png
 !docs/reports/review/**
 !docs/reports/review/**/*.png
+!docs/reports/cinematic/**
+!docs/reports/cinematic/**/*.png
 *.log

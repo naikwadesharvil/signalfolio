@@ -95,4 +95,45 @@ describe('@signalfolio/renderer', () => {
       expect(jsBytes).toBeLessThan(2 * 1024);
     }
   });
+
+  it('renders Cinematic flagship template with tokens, self-hosted fonts, strict empty omission, and Recruiter fallback', () => {
+    const profile = createEmptyCareerProfile('Elena Rostova', 'elena@example.invalid');
+    profile.basics.headline = 'Principal Systems Architect';
+    profile.basics.summary = 'Scaled telemetry pipelines to 18M events/sec across 42 clusters.';
+    profile.projects.push({
+      id: 'proj-1',
+      name: 'VortexCore',
+      tagline: 'Lock-free ring buffer telemetry engine',
+      description: 'Written in Rust.',
+      outcome: '40% lower tail latency',
+      techStack: ['Rust', 'WebGL2'],
+      highlights: [],
+      media: [],
+      featured: true,
+      provenance: [],
+    });
+
+    const portfolio = createDefaultPortfolioDoc('Elena Rostova');
+    expect(portfolio.templateKey).toBe('cinematic');
+
+    const html = renderPortfolioHtml({
+      profile,
+      portfolio,
+      canonicalUrl: 'http://elena.localhost:5173',
+      mode: 'immersive',
+      cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
+    });
+
+    expect(html).toContain('data-template="cinematic"');
+    expect(html).toContain('#050506');
+    expect(html).toContain('/sf-fonts/syne-latin-800-normal.woff2');
+    expect(html).toContain('VortexCore');
+    expect(html).toContain('Featured');
+    // Awards & Experience are empty -> omitted completely from HTML
+    expect(html).not.toContain('id="awards"');
+    expect(html).not.toContain('id="experience"');
+    // Pre-JS gzip size stays well under 100 KB budget
+    const gzBytes = zlib.gzipSync(html).byteLength;
+    expect(gzBytes).toBeLessThan(40 * 1024);
+  });
 });

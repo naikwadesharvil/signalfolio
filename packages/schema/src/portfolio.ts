@@ -1,8 +1,40 @@
 import { z } from 'zod';
 import { SCHEMA_VERSION } from './career-profile.js';
 
-export const TemplateKeySchema = z.enum(['constellation', 'path', 'gallery']);
+export const TemplateKeySchema = z.enum(['cinematic', 'constellation', 'path', 'gallery']);
 export type TemplateKey = z.infer<typeof TemplateKeySchema>;
+
+export const CinematicAccentPairSchema = z.enum([
+  'red-orange',
+  'crimson-amber',
+  'ruby-cyan',
+  'indigo-lime',
+]);
+export type CinematicAccentPair = z.infer<typeof CinematicAccentPairSchema>;
+
+export const CinematicFontPairSchema = z.enum([
+  'syne-jakarta',
+  'bricolage-jakarta',
+  'space-inter',
+]);
+export type CinematicFontPair = z.infer<typeof CinematicFontPairSchema>;
+
+export const CinematicHeroTreatmentSchema = z.enum(['photo-particles', 'name-particles']);
+export type CinematicHeroTreatment = z.infer<typeof CinematicHeroTreatmentSchema>;
+
+export const CinematicConfigSchema = z.object({
+  accentPair: CinematicAccentPairSchema.default('red-orange'),
+  fontPair: CinematicFontPairSchema.default('syne-jakarta'),
+  heroTreatment: CinematicHeroTreatmentSchema.default('photo-particles'),
+  enableLoader: z.boolean().default(true),
+  enableMarquee: z.boolean().default(true),
+  enableGame: z.boolean().default(true),
+  gamePhrase: z.string().max(24).default(''),
+  contactLine1: z.string().max(60).default("Let's build"),
+  contactAccentWord: z.string().max(40).default('something'),
+  contactLine2: z.string().max(60).default('worth remembering.'),
+});
+export type CinematicConfig = z.infer<typeof CinematicConfigSchema>;
 
 export const PalettePresetSchema = z.enum([
   'signal-lime',
@@ -68,13 +100,14 @@ export const PortfolioSeoSchema = z.object({
 export const PortfolioDocSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
   title: z.string().min(1).max(120),
-  templateKey: TemplateKeySchema.default('constellation'),
+  templateKey: TemplateKeySchema.default('cinematic'),
   palette: PalettePresetSchema.default('signal-lime'),
   density: DensitySettingSchema.default('balanced'),
   motionIntensity: MotionIntensitySchema.default('standard'),
   cameraMode: CameraModeSchema.default('guided'),
   defaultMode: DeliveryModeSchema.default('recruiter'),
   showMadeWithBadge: z.boolean().default(true),
+  cinematic: CinematicConfigSchema.default({}),
   sections: z.array(PortfolioSectionSchema).default([]),
   seo: PortfolioSeoSchema.default({ title: '', description: '' }),
   claims: z.array(ClaimRecordSchema).default([]),
@@ -97,11 +130,15 @@ export function createDefaultSections(): PortfolioSection[] {
     { id: 'sec-experience', kind: 'experience', title: 'Experience', visible: true, order: 3 },
     { id: 'sec-skills', kind: 'skills', title: 'Skills & Evidence', visible: true, order: 4 },
     { id: 'sec-education', kind: 'education', title: 'Education', visible: true, order: 5 },
-    { id: 'sec-contact', kind: 'contact', title: 'Contact', visible: true, order: 6 },
+    { id: 'sec-awards', kind: 'awards', title: 'Research & Recognition', visible: true, order: 6 },
+    { id: 'sec-contact', kind: 'contact', title: 'Contact', visible: true, order: 7 },
   ];
 }
 
-export function createDefaultPortfolioDoc(title: string, templateKey: TemplateKey = 'constellation'): PortfolioDoc {
+export function createDefaultPortfolioDoc(
+  title: string,
+  templateKey: TemplateKey = 'cinematic',
+): PortfolioDoc {
   return PortfolioDocSchema.parse({
     schemaVersion: SCHEMA_VERSION,
     title,
@@ -112,6 +149,7 @@ export function createDefaultPortfolioDoc(title: string, templateKey: TemplateKe
     cameraMode: 'guided',
     defaultMode: 'recruiter',
     showMadeWithBadge: true,
+    cinematic: {},
     sections: createDefaultSections(),
     seo: {
       title,

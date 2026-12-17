@@ -46,7 +46,7 @@ const CreatePortfolioSchema = z.object({
     .min(2)
     .max(40)
     .regex(/^[a-z0-9-]+$/),
-  templateKey: z.enum(['constellation', 'path', 'gallery']).default('constellation'),
+  templateKey: z.enum(['cinematic', 'constellation', 'path', 'gallery']).default('cinematic'),
 });
 
 export function computeProfileGaps(doc: CareerProfileDoc): {

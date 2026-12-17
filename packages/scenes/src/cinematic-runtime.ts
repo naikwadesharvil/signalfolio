@@ -256,6 +256,7 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
 
   // Copy email feedback
   const copyBtn = document.getElementById('sf-copy-email') as HTMLButtonElement | null;
+  const copyStatus = document.getElementById('sf-copy-status');
   if (copyBtn) {
     const orig = copyBtn.textContent || 'Copy email';
     copyBtn.addEventListener('click', () => {
@@ -263,8 +264,10 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
       if (!email) return;
       void navigator.clipboard?.writeText(email).catch(() => {});
       copyBtn.textContent = 'Copied';
+      if (copyStatus) copyStatus.textContent = 'Email copied to clipboard';
       setTimeout(() => {
         copyBtn.textContent = orig;
+        if (copyStatus) copyStatus.textContent = '';
       }, 1800);
     });
   }

@@ -1322,11 +1322,13 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
                   <h3 style="margin:0;font-size:20px;font-weight:700;">${escapeHtml(exp.role)}</h3>
                   <div style="color:var(--c-muted);font-size:14px;">${escapeHtml(exp.company)}${exp.location ? ` · ${escapeHtml(exp.location)}` : ''}</div>
                 </div>
-                ${
-                  exp.startDate || exp.endDate || exp.current
-                    ? `<span style="font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--c-struct);">${escapeHtml(exp.startDate || '')}${exp.current ? ' – Present' : exp.endDate ? ` – ${escapeHtml(exp.endDate)}` : ''}</span>`
-                    : ''
-                }
+                ${(() => {
+                  const endLabel = exp.current ? 'Present' : exp.endDate || '';
+                  const dateSpan = [exp.startDate || '', endLabel].filter(Boolean).join(' – ');
+                  return dateSpan
+                    ? `<span style="font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--c-struct);">${escapeHtml(dateSpan)}</span>`
+                    : '';
+                })()}
               </div>
               ${exp.summary ? `<p style="margin:12px 0 0;color:var(--c-text);font-size:15px;">${escapeHtml(exp.summary)}</p>` : ''}
               ${
@@ -1423,9 +1425,10 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
                     <div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--c-muted);">Email</div>
                     <div style="font-size:17px;font-weight:600;word-break:break-word;margin-top:4px;">${escapeHtml(profile.basics.email!)}</div>
                   </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
                     <a class="sf-btn-primary" href="mailto:${escapeHtml(profile.basics.email!)}">Send email</a>
                     <button type="button" id="sf-copy-email" class="sf-btn-secondary" data-email="${escapeHtml(profile.basics.email!)}">Copy email</button>
+                    <span id="sf-copy-status" class="sr-only" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);"></span>
                   </div>`
                 : ''
             }

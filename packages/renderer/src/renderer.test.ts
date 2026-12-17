@@ -135,5 +135,27 @@ describe('@signalfolio/renderer', () => {
     // Pre-JS gzip size stays well under 100 KB budget
     const gzBytes = zlib.gzipSync(html).byteLength;
     expect(gzBytes).toBeLessThan(40 * 1024);
+
+    // Without email, Send email / Copy email are omitted cleanly
+    const noEmailProf = createEmptyCareerProfile('Alex Minimal', '');
+    noEmailProf.basics.website = 'https://alex.example.invalid';
+    noEmailProf.awards.push({
+      id: 'aw1',
+      title: 'Best Systems Paper',
+      issuer: 'Systems Conf',
+      date: '2026',
+      provenance: [],
+    });
+    const noEmailHtml = renderPortfolioHtml({
+      profile: noEmailProf,
+      portfolio,
+      canonicalUrl: 'http://alex.localhost:5173',
+      mode: 'immersive',
+    });
+    expect(noEmailHtml).toContain('id="awards"');
+    expect(noEmailHtml).toContain('Best Systems Paper');
+    expect(noEmailHtml).toContain('id="contact"');
+    expect(noEmailHtml).not.toContain('Send email');
+    expect(noEmailHtml).not.toContain('Copy email');
   });
 });

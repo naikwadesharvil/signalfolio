@@ -20,6 +20,8 @@ interface CinematicRuntimePayload {
   enableGame: boolean;
   gamePhrase: string;
   gameScriptUrl: string;
+  worldKey?: string;
+  worldScriptUrl?: string;
   structColor: string;
   accentColor: string;
   portrait: {
@@ -665,6 +667,42 @@ export function initCinematicPortfolio() {
   setupBasicInteractions(payload);
   setupProjectPlateEffects(reducedMotion);
   setupLazyPlayGame(payload, reducedMotion);
+  setupLazyWorldStage(payload);
+}
+
+function setupLazyWorldStage(payload: CinematicRuntimePayload | null) {
+  if (!payload || !payload.worldKey || payload.worldKey === 'none') return;
+  const exploreEl = document.getElementById('explore');
+  const stageEl = document.getElementById('sf-world-stage');
+  const launchBtn = document.getElementById('sf-launch-world');
+  if (!exploreEl || !stageEl) return;
+
+  let loaded = false;
+  const loadWorld = () => {
+    if (loaded) return;
+    loaded = true;
+    const url = payload.worldScriptUrl || '/sf-scene/worlds/sf-worlds.js';
+    void import(/* @vite-ignore */ url).catch(() => {
+      // keep accessible HTML fallback
+    });
+  };
+
+  launchBtn?.addEventListener('click', loadWorld, { once: true });
+  if (typeof window !== 'undefined' && window.location.hash.startsWith('#item-')) {
+    loadWorld();
+  }
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          io.disconnect();
+          loadWorld();
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    io.observe(exploreEl);
+  }
 }
 
 function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotion: boolean) {

@@ -7,3 +7,6 @@ export * from './GalleryScene.js';
 export * from './cinematicParticles.js';
 export * from './CinematicHeroCanvas.js';
 export * from './PortfolioStage.js';
+export * from './worlds/world-types.js';
+export * from './worlds/world-layout.js';
+export * from './worlds/WorldStage.js';

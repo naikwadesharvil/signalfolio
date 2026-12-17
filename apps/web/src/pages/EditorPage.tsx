@@ -14,6 +14,7 @@ import type {
   PortfolioSettings,
   SectionKind,
   TemplateKey,
+  WorldKey,
 } from '@signalfolio/schema';
 import {
   CINEMATIC_ACCENT_PAIRS,
@@ -749,7 +750,7 @@ export function EditorPage({
               />
             ) : doc.templateKey === 'cinematic' && careerProfile ? (
               <iframe
-                key={`cin-${doc.cinematic?.accentPair ?? 'red-orange'}-${doc.cinematic?.fontPair ?? 'syne-jakarta'}-${doc.cinematic?.heroTreatment ?? 'photo-particles'}-${doc.cinematic?.enableGame ?? true}-${doc.cinematic?.enableMarquee ?? true}-${doc.cinematic?.gamePhrase ?? ''}-${doc.cinematic?.contactAccentWord ?? ''}`}
+                key={`cin-${doc.worldKey ?? 'galaxy'}-${doc.cinematic?.accentPair ?? 'red-orange'}-${doc.cinematic?.fontPair ?? 'syne-jakarta'}-${doc.cinematic?.heroTreatment ?? 'photo-particles'}-${doc.cinematic?.enableGame ?? true}-${doc.cinematic?.enableMarquee ?? true}-${doc.cinematic?.gamePhrase ?? ''}-${doc.cinematic?.contactAccentWord ?? ''}`}
                 title="Live Cinematic Preview"
                 srcDoc={renderPortfolioHtml({
                   profile: careerProfile,
@@ -758,6 +759,7 @@ export function EditorPage({
                   mode: 'immersive',
                   cinematicScriptUrl: '/sf-scene/sf-cinematic.js',
                   gameScriptUrl: '/sf-scene/sf-game.js',
+                  worldScriptUrl: '/sf-scene/worlds/sf-worlds.js',
                   fontBaseUrl: '/sf-fonts',
                 })}
                 className="w-full h-[540px] bg-[#050506]"
@@ -998,6 +1000,28 @@ export function EditorPage({
                   <option value="constellation">Constellation (Skills &amp; Projects 3D)</option>
                   <option value="path">Path (Timeline Route 3D)</option>
                   <option value="gallery">Gallery (Framed Rooms 3D)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[var(--text-muted)]">3D World Explorer</span>
+                <select
+                  aria-label="3D World Explorer"
+                  value={doc.worldKey ?? 'galaxy'}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      worldKey: e.target.value as WorldKey,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5"
+                >
+                  <option value="galaxy">Skill Galaxy (Evidence-Weighted Graph)</option>
+                  <option value="journey">Career Journey (Chronological Ribbon)</option>
+                  <option value="hall">Achievement Hall (Exhibition Vault)</option>
+                  <option value="campus">Campus (5 Spatial Districts)</option>
+                  <option value="hub">World Hub (Multi-World Portals)</option>
+                  <option value="none">Disabled (Hero &amp; Editorial Only)</option>
                 </select>
               </label>
 

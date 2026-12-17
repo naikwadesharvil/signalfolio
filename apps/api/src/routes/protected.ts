@@ -597,6 +597,15 @@ export function createProtectedRoutes(
       const buf = await fs.readFile(path.join(fontsDir, fontName)).catch(() => null);
       if (buf) fontFiles[fontName] = buf;
     }
+    const worldFiles: Record<string, Buffer> = {};
+    const worldsDir = path.join(bundleDir, 'worlds');
+    const worldEntries = await fs.readdir(worldsDir).catch(() => []);
+    for (const fname of worldEntries) {
+      if (fname.endsWith('.js')) {
+        const buf = await fs.readFile(path.join(worldsDir, fname)).catch(() => null);
+        if (buf) worldFiles[fname] = buf;
+      }
+    }
 
     const zipBytes = await exportStaticSiteZipBuffer({
       profile: cp.doc,
@@ -605,6 +614,7 @@ export function createProtectedRoutes(
       sceneBundleBytes,
       cinematicBundleBytes,
       gameBundleBytes,
+      worldFiles,
       fontFiles,
     });
 

@@ -14,6 +14,7 @@ export interface StaticSiteZipOptions {
   sceneBundleBytes?: Uint8Array | Buffer | null;
   cinematicBundleBytes?: Uint8Array | Buffer | null;
   gameBundleBytes?: Uint8Array | Buffer | null;
+  worldFiles?: Record<string, Uint8Array | Buffer>;
   fontFiles?: Record<string, Uint8Array | Buffer>;
 }
 
@@ -27,6 +28,7 @@ export async function exportStaticSiteZipBuffer(
     sceneBundleBytes,
     cinematicBundleBytes,
     gameBundleBytes,
+    worldFiles,
     fontFiles,
   } = options;
   const zip = new JSZip();
@@ -39,6 +41,7 @@ export async function exportStaticSiteZipBuffer(
     sceneScriptUrl: './sf-scene/sf-scene.js',
     cinematicScriptUrl: portfolio.templateKey === 'cinematic' ? './sf-scene/sf-cinematic.js' : undefined,
     gameScriptUrl: './sf-scene/sf-game.js',
+    worldScriptUrl: './sf-scene/worlds/sf-worlds.js',
     fontBaseUrl: './sf-fonts',
   });
 
@@ -65,6 +68,13 @@ export async function exportStaticSiteZipBuffer(
   }
   if (gameBundleBytes && gameBundleBytes.byteLength > 0) {
     zip.file('sf-scene/sf-game.js', gameBundleBytes);
+  }
+  if (worldFiles) {
+    for (const [name, buf] of Object.entries(worldFiles)) {
+      if (buf && buf.byteLength > 0) {
+        zip.file(`sf-scene/worlds/${name}`, buf);
+      }
+    }
   }
   if (fontFiles) {
     for (const [name, buf] of Object.entries(fontFiles)) {

@@ -62,6 +62,8 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
   const hasExperience = visibleKindSet.has('experience') && profile.experience.length > 0;
   const hasActivities = visibleKindSet.has('activities') && visibleActivities.length > 0;
   const hasAwards = visibleKindSet.has('awards') && profile.awards.length > 0;
+  const worldKey = portfolio.worldKey ?? 'galaxy';
+  const hasExploreWorld = worldKey !== 'none';
   const hasEmail = Boolean(profile.basics.email && profile.basics.email.trim());
   const sanitizedWebsite = sanitizeUrl(profile.basics.website);
   const validLinks = profile.basics.links
@@ -78,6 +80,7 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     ...(hasExperience ? [{ id: 'experience', href: '#experience', label: 'Experience' }] : []),
     ...(hasActivities ? [{ id: 'activities', href: '#activities', label: 'Activities' }] : []),
     ...(hasAwards ? [{ id: 'awards', href: '#awards', label: 'Recognition' }] : []),
+    ...(hasExploreWorld ? [{ id: 'explore', href: '#explore', label: '3D World' }] : []),
     ...(hasPlay ? [{ id: 'play', href: '#play', label: 'Play' }] : []),
     ...(hasContact ? [{ id: 'contact', href: '#contact', label: 'Contact' }] : []),
   ];
@@ -121,6 +124,8 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     enableGame: cfg.enableGame,
     gamePhrase,
     gameScriptUrl: opts.gameScriptUrl ?? '/sf-scene/sf-game.js',
+    worldKey,
+    worldScriptUrl: opts.worldScriptUrl ?? '/sf-scene/worlds/sf-worlds.js',
     structColor: accent.struct,
     accentColor: accent.accent,
     portrait: hasPhoto && portrait
@@ -1441,6 +1446,39 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
           )
           .join('')}
       </div>
+    </section>`
+        : ''
+    }
+
+    ${
+      hasExploreWorld
+        ? `<!-- 7b. Interactive 3D World -->
+    <section id="explore" class="sf-section" aria-labelledby="h-explore">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+          <span class="sf-label">Interactive Career Space · ${escapeHtml(worldKey.toUpperCase())}</span>
+          <h2 id="h-explore" class="sf-display-silver sf-section-word" style="margin-top:8px;">Explore <em class="sf-italic-accent">World</em></h2>
+        </div>
+        <button type="button" id="sf-launch-world" class="sf-btn-secondary" style="min-height:44px;padding:0 18px;">Load 3D World</button>
+      </div>
+      <div id="sf-world-stage" style="margin-top:24px;min-height:520px;border:1px solid var(--c-hairline);background:var(--c-surface-1);padding:20px;">
+        <p style="margin:0 0 12px;color:var(--c-muted);font-size:13px;">Interactive ${escapeHtml(worldKey)} world loads here. Full accessible career graph remains available below.</p>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;">
+          ${orderedProjects.slice(0, 6).map((p) => `<li><strong>${escapeHtml(p.name)}</strong>${p.outcome ? ` — ${escapeHtml(p.outcome)}` : ''}</li>`).join('')}
+          ${visibleActivities.slice(0, 6).map((a) => `<li><strong>${escapeHtml(a.title)}</strong> (${escapeHtml(ACTIVITY_TYPE_LABELS[a.type])})</li>`).join('')}
+        </ul>
+      </div>
+      <script id="sf-world-data" type="application/json">${safeJsonForScript({
+        worldKey,
+        ownerName: profile.basics.name,
+        headline: profile.basics.headline,
+        primaryColor: accent.accent,
+        secondaryColor: accent.struct,
+        bgColor: '#050506',
+        qualitySetting: 'auto',
+        motionIntensity: portfolio.motionIntensity,
+        profile,
+      })}</script>
     </section>`
         : ''
     }

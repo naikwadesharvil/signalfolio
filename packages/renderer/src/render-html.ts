@@ -19,6 +19,7 @@ export interface RenderPortfolioOptions {
   sceneScriptUrl?: string;
   cinematicScriptUrl?: string;
   gameScriptUrl?: string;
+  worldScriptUrl?: string;
   fontBaseUrl?: string;
   analyticsEndpoint?: string;
   shareToken?: string;

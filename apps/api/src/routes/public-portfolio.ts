@@ -148,6 +148,7 @@ export function createPublicPortfolioRoutes(
           ? '/sf-scene/sf-cinematic.js'
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
+      worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       reportEndpoint: '/api/public/reports',
@@ -205,6 +206,20 @@ export function createPublicPortfolioRoutes(
       return c.body(code);
     } catch {
       return c.text('// Run pnpm build to generate sf-game.js', 404);
+    }
+  });
+  router.get('/sf-scene/worlds/:file', async (c) => {
+    const file = path.basename(c.req.param('file') ?? '');
+    if (!/^[a-z0-9._-]+\.js$/i.test(file)) {
+      return c.text('Not found', 404);
+    }
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'worlds', file), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// World chunk missing — run pnpm build', 404);
     }
   });
 
@@ -341,6 +356,7 @@ export function createPublicPortfolioRoutes(
           ? '/sf-scene/sf-cinematic.js'
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
+      worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       shareToken: rawToken,

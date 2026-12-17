@@ -4,4 +4,6 @@ export * from './layout.js';
 export * from './ConstellationScene.js';
 export * from './PathScene.js';
 export * from './GalleryScene.js';
+export * from './cinematicParticles.js';
+export * from './CinematicHeroCanvas.js';
 export * from './PortfolioStage.js';

@@ -1,6 +1,10 @@
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import {
+  mountCinematicParticleField,
+  type CinematicParticleController,
+} from './cinematicParticles.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -354,11 +358,144 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
   }
 }
 
+export function runSessionLoader(
+  payload: CinematicRuntimePayload,
+  reducedMotion: boolean,
+  onDone: () => void,
+) {
+  if (reducedMotion || !payload.enableLoader) {
+    onDone();
+    return;
+  }
+
+  let seenKey = 'sf_cin_loader_v1';
+  try {
+    seenKey = `sf_cin_loader_${payload.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    if (sessionStorage.getItem(seenKey) === '1') {
+      onDone();
+      return;
+    }
+    sessionStorage.setItem(seenKey, '1');
+  } catch {
+    // ignore storage errors
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'sf-loader';
+  overlay.setAttribute('role', 'status');
+  overlay.setAttribute('aria-label', 'Loading portfolio');
+  // Non-blocking above hero text slightly transparent so underlying LCP stays painted cleanly
+  overlay.style.background = 'rgba(5, 5, 6, 0.94)';
+
+  const dotLine = document.createElement('div');
+  dotLine.className = 'sf-loader-dot-line';
+  dotLine.style.width = '8px';
+
+  const lettersWrap = document.createElement('div');
+  lettersWrap.className = 'sf-loader-letters';
+  const word = (payload.firstName || payload.name || 'SIGNAL').toUpperCase().slice(0, 12);
+  lettersWrap.setAttribute('aria-label', word);
+  const letterSpans = [...word].map((ch) => {
+    const s = document.createElement('span');
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = ch;
+    s.style.display = 'inline-block';
+    s.style.opacity = '0';
+    return s;
+  });
+  letterSpans.forEach((s) => lettersWrap.appendChild(s));
+
+  const skipBtn = document.createElement('button');
+  skipBtn.type = 'button';
+  skipBtn.className = 'sf-btn-secondary';
+  skipBtn.style.minHeight = '44px';
+  skipBtn.textContent = 'Skip intro';
+
+  overlay.appendChild(dotLine);
+  overlay.appendChild(lettersWrap);
+  overlay.appendChild(skipBtn);
+  document.body.appendChild(overlay);
+
+  let closed = false;
+  const finish = () => {
+    if (closed) return;
+    closed = true;
+    gsap.to(overlay, {
+      opacity: 0,
+      duration: 0.4,
+      ease: 'power2.out',
+      onComplete: () => {
+        overlay.remove();
+        onDone();
+      },
+    });
+  };
+
+  skipBtn.addEventListener('click', finish);
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      window.removeEventListener('keydown', onEsc);
+      finish();
+    }
+  };
+  window.addEventListener('keydown', onEsc);
+
+  const tl = gsap.timeline();
+  tl.to(dotLine, { width: '160px', duration: 0.42, ease: 'expo.out' })
+    .fromTo(
+      letterSpans,
+      {
+        opacity: 0,
+        y: () => (Math.random() - 0.5) * 48,
+        x: () => (Math.random() - 0.5) * 32,
+      },
+      {
+        opacity: 1,
+        x: 0,
+        y: 0,
+        duration: 0.55,
+        stagger: 0.035,
+        ease: 'expo.out',
+      },
+    )
+    .to({}, { duration: 0.45 })
+    .call(() => {
+      window.removeEventListener('keydown', onEsc);
+      finish();
+    });
+
+  // Strict max 2.8s safety cap (< 3s guaranteed)
+  setTimeout(finish, 2600);
+}
+
 export function initCinematicPortfolio() {
   const payload = getPayload();
   const reducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let particleCtrl: CinematicParticleController | null = null;
+  const stageEl = document.getElementById('sf-particle-stage');
+  if (stageEl && payload) {
+    const startParticles = () => {
+      if (particleCtrl) return;
+      particleCtrl = mountCinematicParticleField({
+        container: stageEl,
+        name: payload.name,
+        structColor: payload.structColor,
+        accentColor: payload.accentColor,
+        portrait: payload.portrait,
+        heroTreatment: payload.heroTreatment,
+        reducedMotion,
+        startScattered: !reducedMotion,
+      });
+    };
+
+    runSessionLoader(payload, reducedMotion, () => {
+      startParticles();
+      particleCtrl?.triggerCondense();
+    });
+  }
 
   let lenis: Lenis | null = null;
   if (!reducedMotion) {

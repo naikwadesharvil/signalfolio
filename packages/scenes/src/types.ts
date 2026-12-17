@@ -67,6 +67,15 @@ export interface SceneSkillNode {
   evidenceIds: string[];
 }
 
+export interface ScenePortraitData {
+  pointsB64: string;
+  pointCount: number;
+  width: number;
+  height: number;
+  focusX: number;
+  focusY: number;
+}
+
 export interface SceneData {
   templateKey: SceneTemplateKey;
   palette: ScenePaletteKey;
@@ -75,6 +84,12 @@ export interface SceneData {
   cameraMode: SceneCameraMode;
   name: string;
   headline?: string;
+  portrait?: ScenePortraitData | null;
+  cinematic?: {
+    structColor?: string;
+    accentColor?: string;
+    heroTreatment?: 'photo-particles' | 'name-particles';
+  };
   projects: SceneProjectNode[];
   experience: SceneExperienceNode[];
   skills: SceneSkillNode[];

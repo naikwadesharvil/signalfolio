@@ -626,6 +626,78 @@ export function initCinematicPortfolio() {
   setupMaskedRevealsAndParallax(reducedMotion);
   setupBasicInteractions(payload);
   setupProjectPlateEffects(reducedMotion);
+  setupLazyPlayGame(payload, reducedMotion);
+}
+
+function setupLazyPlayGame(payload: CinematicRuntimePayload | null, reducedMotion: boolean) {
+  if (!payload || !payload.enableGame) return;
+  const playSection = document.getElementById('play');
+  const canvas = document.getElementById('sf-game-canvas') as HTMLCanvasElement | null;
+  const hudEl = document.getElementById('sf-game-hud');
+  const overlayEl = document.getElementById('sf-game-overlay');
+  const startBtn = document.getElementById('sf-game-start') as HTMLButtonElement | null;
+  const touchRow = document.getElementById('sf-game-touch-controls');
+  const leftBtn = document.getElementById('sf-game-left') as HTMLButtonElement | null;
+  const rightBtn = document.getElementById('sf-game-right') as HTMLButtonElement | null;
+  if (!playSection || !canvas) return;
+
+  let loaded = false;
+  let pendingStart = false;
+
+  const loadChunk = () => {
+    if (loaded) return;
+    loaded = true;
+    const url = payload.gameScriptUrl || '/sf-scene/sf-game.js';
+    void import(/* @vite-ignore */ url)
+      .then((mod: {
+        mountBreakoutGame?: (opts: Record<string, unknown>) => () => void;
+      }) => {
+        if (typeof mod.mountBreakoutGame !== 'function') return;
+        mod.mountBreakoutGame({
+          canvas,
+          hudEl,
+          overlayEl,
+          startBtn,
+          touchRow,
+          leftBtn,
+          rightBtn,
+          phrase: payload.gamePhrase,
+          accentColor: payload.accentColor,
+          structColor: payload.structColor,
+          reducedMotion,
+        });
+        if (pendingStart && startBtn) {
+          startBtn.click();
+        }
+      })
+      .catch(() => {
+        if (hudEl) hudEl.textContent = 'Game chunk unavailable offline';
+      });
+  };
+
+  startBtn?.addEventListener(
+    'click',
+    () => {
+      if (!loaded) {
+        pendingStart = true;
+        loadChunk();
+      }
+    },
+    { once: true },
+  );
+
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          io.disconnect();
+          loadChunk();
+        }
+      },
+      { rootMargin: '250px 0px' },
+    );
+    io.observe(playSection);
+  }
 }
 
 if (typeof window !== 'undefined') {

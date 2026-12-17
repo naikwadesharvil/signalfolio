@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build --config vite.bundle.config.ts"
+    "build": "tsc --noEmit && vite build --config vite.bundle.config.ts && vite build --config vite.cinematic.config.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.0.4",

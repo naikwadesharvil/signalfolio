@@ -269,7 +269,7 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
     });
   }
 
-  // Case study modal dialog
+  // Case study modal dialog + plate hover tilt / RGB-split glitch / "VIEW" custom cursor
   const dialog = document.getElementById('sf-case-dialog') as HTMLDialogElement | null;
   const closeBtn = document.getElementById('sf-case-close') as HTMLButtonElement | null;
   const titleEl = document.getElementById('sf-case-title');
@@ -297,6 +297,18 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
         titleEl.textContent = proj.name;
         bodyEl.innerHTML = '';
 
+        if (proj.imageUrl) {
+          const img = document.createElement('img');
+          img.src = proj.imageUrl;
+          img.alt = proj.imageAlt || `${proj.name} visual`;
+          img.style.width = '100%';
+          img.style.maxHeight = '320px';
+          img.style.objectFit = 'cover';
+          img.style.filter = 'grayscale(1) contrast(1.18)';
+          img.style.border = '1px solid rgba(255,255,255,0.09)';
+          bodyEl.appendChild(img);
+        }
+
         if (proj.tagline) {
           const p = document.createElement('p');
           p.style.margin = '0';
@@ -317,6 +329,19 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
           p.style.color = payload.accentColor;
           p.textContent = `Outcome: ${proj.outcome}`;
           bodyEl.appendChild(p);
+        }
+        if (proj.techStack.length > 0) {
+          const tags = document.createElement('div');
+          tags.style.display = 'flex';
+          tags.style.flexWrap = 'wrap';
+          tags.style.gap = '6px';
+          proj.techStack.forEach((t) => {
+            const sp = document.createElement('span');
+            sp.className = 'sf-acc-chip';
+            sp.textContent = t;
+            tags.appendChild(sp);
+          });
+          bodyEl.appendChild(tags);
         }
         if (proj.highlights.length > 0) {
           const ul = document.createElement('ul');
@@ -355,6 +380,67 @@ function setupBasicInteractions(payload: CinematicRuntimePayload | null) {
         closeBtn.focus();
       });
     });
+  }
+}
+
+function setupProjectPlateEffects(reducedMotion: boolean) {
+  if (reducedMotion || typeof window === 'undefined') return;
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const viewCursor = document.getElementById('sf-view-cursor');
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-sf-project-row]'));
+
+  const triggerGlitch = (title: HTMLElement | null) => {
+    if (!title) return;
+    title.classList.remove('is-glitch');
+    void title.offsetWidth;
+    title.classList.add('is-glitch');
+    setTimeout(() => title.classList.remove('is-glitch'), 360);
+  };
+
+  if (finePointer) {
+    rows.forEach((row) => {
+      const plateBtn = row.querySelector<HTMLButtonElement>('.sf-plate-btn');
+      const title = row.querySelector<HTMLElement>('[data-project-title]');
+      if (!plateBtn) return;
+
+      plateBtn.addEventListener('pointerenter', () => {
+        triggerGlitch(title);
+        if (viewCursor) viewCursor.style.opacity = '1';
+      });
+
+      plateBtn.addEventListener('pointermove', (e) => {
+        const rect = plateBtn.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        const ry = (nx * 6).toFixed(2);
+        const rx = (-ny * 5).toFixed(2);
+        plateBtn.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) scale(1.01)`;
+        if (viewCursor) {
+          viewCursor.style.transform = `translate3d(${e.clientX + 16}px, ${e.clientY + 16}px, 0)`;
+        }
+      });
+
+      plateBtn.addEventListener('pointerleave', () => {
+        plateBtn.style.transform = '';
+        if (viewCursor) viewCursor.style.opacity = '0';
+      });
+    });
+  } else if ('IntersectionObserver' in window) {
+    // Touch: play brief title glitch once when entering viewport
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const title = entry.target.querySelector<HTMLElement>('[data-project-title]');
+            triggerGlitch(title);
+            obs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.45 },
+    );
+    rows.forEach((r) => obs.observe(r));
   }
 }
 
@@ -536,6 +622,7 @@ export function initCinematicPortfolio() {
   setupScrollProgressAndNav();
   setupMaskedRevealsAndParallax(reducedMotion);
   setupBasicInteractions(payload);
+  setupProjectPlateEffects(reducedMotion);
 }
 
 if (typeof window !== 'undefined') {

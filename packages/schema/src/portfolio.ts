@@ -1,8 +1,11 @@
 import { z } from 'zod';
-import { SCHEMA_VERSION } from './career-profile.js';
+import { COMPATIBLE_SCHEMA_VERSIONS, SCHEMA_VERSION } from './career-profile.js';
 
 export const TemplateKeySchema = z.enum(['cinematic', 'constellation', 'path', 'gallery']);
 export type TemplateKey = z.infer<typeof TemplateKeySchema>;
+
+export const WorldKeySchema = z.enum(['none', 'galaxy', 'journey', 'hall', 'campus', 'hub']);
+export type WorldKey = z.infer<typeof WorldKeySchema>;
 
 export const CinematicAccentPairSchema = z.enum([
   'red-orange',
@@ -64,6 +67,7 @@ export const SectionKindSchema = z.enum([
   'skills',
   'education',
   'awards',
+  'activities',
   'contact',
 ]);
 export type SectionKind = z.infer<typeof SectionKindSchema>;
@@ -98,15 +102,20 @@ export const PortfolioSeoSchema = z.object({
 });
 
 export const PortfolioDocSchema = z.object({
-  schemaVersion: z.literal(SCHEMA_VERSION).default(SCHEMA_VERSION),
+  schemaVersion: z
+    .enum(COMPATIBLE_SCHEMA_VERSIONS)
+    .default(SCHEMA_VERSION)
+    .transform(() => SCHEMA_VERSION),
   title: z.string().min(1).max(120),
   templateKey: TemplateKeySchema.default('cinematic'),
+  worldKey: WorldKeySchema.default('galaxy'),
   palette: PalettePresetSchema.default('signal-lime'),
   density: DensitySettingSchema.default('balanced'),
   motionIntensity: MotionIntensitySchema.default('standard'),
   cameraMode: CameraModeSchema.default('guided'),
   defaultMode: DeliveryModeSchema.default('recruiter'),
   showMadeWithBadge: z.boolean().default(true),
+  showLiveViewersBadge: z.boolean().default(false),
   cinematic: CinematicConfigSchema.default({}),
   sections: z.array(PortfolioSectionSchema).default([]),
   seo: PortfolioSeoSchema.default({ title: '', description: '' }),
@@ -129,9 +138,10 @@ export function createDefaultSections(): PortfolioSection[] {
     { id: 'sec-projects', kind: 'projects', title: 'Selected Projects', visible: true, order: 2 },
     { id: 'sec-experience', kind: 'experience', title: 'Experience', visible: true, order: 3 },
     { id: 'sec-skills', kind: 'skills', title: 'Skills & Evidence', visible: true, order: 4 },
-    { id: 'sec-education', kind: 'education', title: 'Education', visible: true, order: 5 },
-    { id: 'sec-awards', kind: 'awards', title: 'Research & Recognition', visible: true, order: 6 },
-    { id: 'sec-contact', kind: 'contact', title: 'Contact', visible: true, order: 7 },
+    { id: 'sec-activities', kind: 'activities', title: 'Activities & Achievements', visible: true, order: 5 },
+    { id: 'sec-education', kind: 'education', title: 'Education', visible: true, order: 6 },
+    { id: 'sec-awards', kind: 'awards', title: 'Research & Recognition', visible: true, order: 7 },
+    { id: 'sec-contact', kind: 'contact', title: 'Contact', visible: true, order: 8 },
   ];
 }
 

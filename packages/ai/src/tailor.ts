@@ -17,8 +17,10 @@ export interface TailoredSelectionResult {
   projectIds: string[];
   experienceIds: string[];
   skillIds: string[];
+  activityIds: string[];
   projectDiff: TailorDiffItem[];
   experienceDiff: TailorDiffItem[];
+  activityDiff: TailorDiffItem[];
   usage: AiUsage;
 }
 
@@ -121,13 +123,32 @@ export async function tailorProfileForJob(
     ]),
   ).slice(0, 12);
 
+  // Score existing visible activities & achievements
+  const visibleActivities = profile.activities.filter((a) => a.visibility !== 'hidden');
+  const scoredActivities = visibleActivities.map((act, beforeIdx) => {
+    const blob = `${act.title} ${act.organization} ${act.role} ${act.description} ${act.impact ?? ''} ${act.skills.join(' ')}`.toLowerCase();
+    const matchedTerms = jdTokens.filter((tok) => blob.includes(tok));
+    return {
+      id: act.id,
+      name: act.title,
+      beforeRank: beforeIdx + 1,
+      score: matchedTerms.length * 10 + (act.evidenceIds.length > 0 ? 3 : 0),
+      matchedTerms: matchedTerms.slice(0, 6),
+    };
+  });
+  const sortedActivities = [...scoredActivities].sort(
+    (a, b) => b.score - a.score || a.beforeRank - b.beforeRank,
+  );
+
   const defaultProjectIds = sortedProjects.map((p) => p.id);
   const defaultExpIds = sortedExp.map((e) => e.id);
   const defaultSkillIds = sortedSkills.map((s) => s.id);
+  const defaultActivityIds = sortedActivities.map((a) => a.id);
 
   let chosenProjectIds = defaultProjectIds;
   let chosenExpIds = defaultExpIds;
   let chosenSkillIds = defaultSkillIds;
+  const chosenActivityIds = defaultActivityIds;
   let finalKeywords = matchedKeywords;
 
   const TailorSchema = z.object({
@@ -213,6 +234,7 @@ export async function tailorProfileForJob(
 
   const projById = new Map(scoredProjects.map((p) => [p.id, p]));
   const expById = new Map(scoredExp.map((e) => [e.id, e]));
+  const actById = new Map(scoredActivities.map((a) => [a.id, a]));
 
   return {
     jobTitle,
@@ -221,6 +243,7 @@ export async function tailorProfileForJob(
     projectIds: chosenProjectIds,
     experienceIds: chosenExpIds,
     skillIds: chosenSkillIds,
+    activityIds: chosenActivityIds,
     projectDiff: chosenProjectIds.map((id, idx) => {
       const p = projById.get(id)!;
       return {
@@ -239,6 +262,16 @@ export async function tailorProfileForJob(
         beforeRank: e.beforeRank,
         afterRank: idx + 1,
         matchedTerms: e.matchedTerms,
+      };
+    }),
+    activityDiff: chosenActivityIds.map((id, idx) => {
+      const a = actById.get(id)!;
+      return {
+        id: a.id,
+        name: a.name,
+        beforeRank: a.beforeRank,
+        afterRank: idx + 1,
+        matchedTerms: a.matchedTerms,
       };
     }),
     usage,

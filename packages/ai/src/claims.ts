@@ -84,6 +84,27 @@ export function extractClaimsFromProfile(
     });
   });
 
+  profile.activities.forEach((act, aIdx) => {
+    if (act.impact) {
+      pushIfAi(
+        `claim-act-${act.id}-impact`,
+        'activities',
+        `activities[${aIdx}].impact`,
+        act.impact,
+        act.provenance,
+      );
+    }
+    if (act.description) {
+      pushIfAi(
+        `claim-act-${act.id}-description`,
+        'activities',
+        `activities[${aIdx}].description`,
+        act.description,
+        act.provenance,
+      );
+    }
+  });
+
   // Preserve manual/flagged claims not derived from profile IDs
   for (const prev of existingClaims) {
     if (!derived.some((d) => d.id === prev.id)) {

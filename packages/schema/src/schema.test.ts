@@ -124,4 +124,52 @@ describe('@signalfolio/schema', () => {
     expect(diffs.some((d) => d.field.endsWith('.visible') && d.before === 'Visible' && d.after === 'Hidden')).toBe(true);
     expect(diffs.some((d) => d.field === 'claims')).toBe(true);
   });
+
+  it('migrates legacy 1.0.0 profiles to 1.1.0 and round-trips activities & evidence', () => {
+    const legacy = {
+      schemaVersion: '1.0.0',
+      basics: { name: 'Maya Lin', headline: 'CS Student', summary: '', email: '', links: [], provenance: [] },
+      experience: [],
+      education: [],
+      projects: [],
+      skills: [],
+      awards: [],
+      journal: [],
+    };
+    const migrated = CareerProfileDocSchema.parse(legacy);
+    expect(migrated.schemaVersion).toBe('1.1.0');
+    expect(migrated.activities).toEqual([]);
+    expect(migrated.evidence).toEqual([]);
+
+    migrated.activities.push({
+      id: 'act-1',
+      type: 'hackathon',
+      title: 'TreeHacks Best Systems Hack',
+      organization: 'Stanford ACM',
+      role: 'Team Lead',
+      startDate: '2026-02',
+      description: 'Built edge-cached graph visualizer in 36 hours.',
+      impact: 'Placed 1st of 140 teams',
+      skills: ['TypeScript', 'Three.js'],
+      relatedProjectIds: [],
+      evidenceIds: ['ev-1'],
+      visibility: 'public',
+      order: 0,
+      provenance: makeProvenance('typed'),
+    });
+    migrated.evidence.push({
+      id: 'ev-1',
+      kind: 'link',
+      title: 'Devpost Submission',
+      url: 'https://devpost.example.invalid/treehacks',
+      trustLevel: 2,
+      checkStatus: 'ok',
+    });
+
+    const jr = toJsonResume(migrated);
+    const back = fromJsonResume(jr);
+    expect(back.activities).toHaveLength(1);
+    expect(back.activities[0]?.title).toBe('TreeHacks Best Systems Hack');
+    expect(back.evidence[0]?.trustLevel).toBe(2);
+  });
 });

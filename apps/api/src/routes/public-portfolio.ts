@@ -148,6 +148,10 @@ export function createPublicPortfolioRoutes(
           ? '/sf-scene/sf-cinematic.js'
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
+      worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
+      liveScriptUrl: '/sf-scene/sf-live.js',
+      livePortfolioId: bundle.portfolioId,
+      liveSubdomain: subdomain,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       reportEndpoint: '/api/public/reports',
@@ -205,6 +209,30 @@ export function createPublicPortfolioRoutes(
       return c.body(code);
     } catch {
       return c.text('// Run pnpm build to generate sf-game.js', 404);
+    }
+  });
+  router.get('/sf-scene/sf-live.js', async (c) => {
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'sf-live.js'), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// Run pnpm build to generate sf-live.js', 404);
+    }
+  });
+  router.get('/sf-scene/worlds/:file', async (c) => {
+    const file = path.basename(c.req.param('file') ?? '');
+    if (!/^[a-z0-9._-]+\.js$/i.test(file)) {
+      return c.text('Not found', 404);
+    }
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'worlds', file), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// World chunk missing — run pnpm build', 404);
     }
   });
 
@@ -306,6 +334,7 @@ export function createPublicPortfolioRoutes(
 
     let tailoredLabel: string | undefined;
     let highlightedProjectIds: string[] | undefined;
+    let highlightedActivityIds: string[] | undefined;
     if (link.tailoredViewId) {
       const tvRows = await dbCtx.db
         .select()
@@ -315,8 +344,9 @@ export function createPublicPortfolioRoutes(
       const tv = tvRows[0];
       if (tv) {
         tailoredLabel = `${tv.jobTitle} · ${tv.company}`;
-        const sel = tv.selection as { projectIds?: string[] };
+        const sel = tv.selection as { projectIds?: string[]; activityIds?: string[] };
         highlightedProjectIds = sel.projectIds;
+        highlightedActivityIds = sel.activityIds;
       }
     }
 
@@ -339,11 +369,16 @@ export function createPublicPortfolioRoutes(
           ? '/sf-scene/sf-cinematic.js'
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
+      worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
+      liveScriptUrl: '/sf-scene/sf-live.js',
+      livePortfolioId: bundle.portfolioId,
+      liveSubdomain: port.subdomain,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       shareToken: rawToken,
       tailoredLabel,
       highlightedProjectIds,
+      highlightedActivityIds,
       reportEndpoint: '/api/public/reports',
       reportSubdomain: port.subdomain,
     });

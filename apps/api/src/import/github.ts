@@ -141,3 +141,88 @@ export async function importGithubRepos(username: string): Promise<GithubImportR
     return buildMockRepos(clean);
   }
 }
+
+export interface GithubRepoCheckResult {
+  confirmed: boolean;
+  mode: 'live' | 'mock' | 'unconfirmed';
+  detail: string;
+}
+
+export async function checkGithubRepoOwnership(
+  repoUrl: string,
+  linkedGithubHandle: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<GithubRepoCheckResult> {
+  const cleanHandle = linkedGithubHandle.trim().replace(/^@/, '').toLowerCase();
+  if (!cleanHandle) {
+    return { confirmed: false, mode: 'unconfirmed', detail: 'No linked GitHub account handle found.' };
+  }
+
+  let owner = '';
+  let repo = '';
+  try {
+    const parsed = new URL(repoUrl.trim());
+    if (parsed.hostname.toLowerCase() !== 'github.com' && parsed.hostname.toLowerCase() !== 'www.github.com') {
+      return { confirmed: false, mode: 'unconfirmed', detail: 'URL is not a github.com repository.' };
+    }
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    owner = (parts[0] ?? '').toLowerCase();
+    repo = (parts[1] ?? '').replace(/\.git$/, '');
+    if (!owner || !repo) {
+      return { confirmed: false, mode: 'unconfirmed', detail: 'Invalid GitHub repository path.' };
+    }
+  } catch {
+    return { confirmed: false, mode: 'unconfirmed', detail: 'Invalid repository URL.' };
+  }
+
+  // Deterministic check for synthetic accounts / offline test runs
+  if (cleanHandle.endsWith('-synth') || cleanHandle === 'demo') {
+    if (owner === cleanHandle) {
+      return {
+        confirmed: true,
+        mode: 'mock',
+        detail: `Repository owner "${owner}" matches linked GitHub account "${cleanHandle}".`,
+      };
+    }
+    return {
+      confirmed: false,
+      mode: 'mock',
+      detail: `Repository owner "${owner}" differs from linked GitHub handle "${cleanHandle}".`,
+    };
+  }
+
+  const token = process.env.GITHUB_TOKEN ?? process.env.GITHUB_CLIENT_SECRET;
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'SignalFolio-SourceCheck',
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  try {
+    const repoRes = await fetchFn(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+      { headers, signal: AbortSignal.timeout(3000) },
+    );
+    if (!repoRes.ok) {
+      return { confirmed: false, mode: 'unconfirmed', detail: `GitHub API returned ${repoRes.status}` };
+    }
+    const meta = (await repoRes.json()) as { owner?: { login?: string } };
+    if ((meta.owner?.login ?? '').toLowerCase() === cleanHandle) {
+      return { confirmed: true, mode: 'live', detail: `Owned by public GitHub account @${cleanHandle}` };
+    }
+
+    const contribRes = await fetchFn(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contributors?per_page=30`,
+      { headers, signal: AbortSignal.timeout(3000) },
+    );
+    if (contribRes.ok) {
+      const contribs = (await contribRes.json()) as Array<{ login?: string }>;
+      if (Array.isArray(contribs) && contribs.some((c) => (c.login ?? '').toLowerCase() === cleanHandle)) {
+        return { confirmed: true, mode: 'live', detail: `Listed contributor on ${owner}/${repo}` };
+      }
+    }
+    return { confirmed: false, mode: 'unconfirmed', detail: 'Account not listed as owner or top contributor.' };
+  } catch {
+    return { confirmed: false, mode: 'unconfirmed', detail: 'GitHub API unavailable without token/network.' };
+  }
+}

@@ -102,9 +102,11 @@ export function createTailoredViewRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
           projectIds: result.projectIds,
           experienceIds: result.experienceIds,
           skillIds: result.skillIds,
+          activityIds: result.activityIds,
           matchedKeywords: result.matchedKeywords,
           projectDiff: result.projectDiff,
           experienceDiff: result.experienceDiff,
+          activityDiff: result.activityDiff,
         },
       })
       .returning();
@@ -160,10 +162,11 @@ export function createTailoredViewRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
     const cp = cpRows[0];
     if (!cp) return c.json({ error: 'not_found' }, 404);
 
-    const sel = tv.selection as { projectIds?: string[] };
+    const sel = tv.selection as { projectIds?: string[]; activityIds?: string[] };
     const pdfBytes = await exportResumePdfBuffer(cp.doc, {
       titleSuffix: `${tv.jobTitle} (${tv.company})`,
       highlightedProjectIds: sel.projectIds,
+      highlightedActivityIds: sel.activityIds,
     });
 
     c.header('Content-Type', 'application/pdf');

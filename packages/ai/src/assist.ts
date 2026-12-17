@@ -44,16 +44,30 @@ const WEAK_VERB_REWRITES: Array<[RegExp, string]> = [
   [/\bimproved\b/gi, 'accelerated'],
 ];
 
+const AWARD_RANKING_PATTERN =
+  /\b(?:1st|2nd|3rd|\d+th|first|second|third|winner|finalist|semifinalist|medalist|gold|silver|bronze|champion|honorable mention|dean'?s list|valedictorian|summa cum laude|magna cum laude|cum laude|top\s+\d+|best\s+[a-z]+\s+(?:award|prize|hack))\b/gi;
+
+const DATE_GROUND_PATTERN =
+  /\b(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+(?:19|20)\d{2}|(?:19|20)\d{2}(?:[-/]\d{1,2})?)\b/gi;
+
 export function verifyClaimGrounding(
   candidateText: string,
   sourceCorpus: string,
-): { supported: boolean; ungroundedNumbers: string[] } {
-  const nums = candidateText.match(/\b\d+(?:\.\d+)?(?:[%xkm+]|\b)/gi) ?? [];
+): { supported: boolean; ungroundedNumbers: string[]; ungroundedTokens: string[] } {
+  const nums = candidateText.match(/\b\d+(?:\.\d+)?(?:[%xkmbt+]|\b)/gi) ?? [];
+  const dates = candidateText.match(DATE_GROUND_PATTERN) ?? [];
+  const awards = candidateText.match(AWARD_RANKING_PATTERN) ?? [];
   const corpusLower = sourceCorpus.toLowerCase();
-  const ungrounded = nums.filter((n) => !corpusLower.includes(n.toLowerCase()));
+
+  const ungroundedNumbers = nums.filter((n) => !corpusLower.includes(n.toLowerCase()));
+  const ungroundedExtra = [...dates, ...awards].filter(
+    (tok) => !corpusLower.includes(tok.toLowerCase()),
+  );
+  const ungroundedTokens = Array.from(new Set([...ungroundedNumbers, ...ungroundedExtra]));
   return {
-    supported: ungrounded.length === 0,
-    ungroundedNumbers: ungrounded,
+    supported: ungroundedTokens.length === 0,
+    ungroundedNumbers,
+    ungroundedTokens,
   };
 }
 

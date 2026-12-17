@@ -24,6 +24,9 @@
     { "file": "22-freelance-consultant.txt", "name": "MAYA KORHONEN", "email": "maya.korhonen@example.invalid", "minExperience": 2, "minProjects": 1, "minEducation": 1, "minSkills": 5, "role": "developer" },
     { "file": "23-hardware-robotics-phd.txt", "name": "KENJI MORITA", "email": "kenji.morita@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 2, "minEducation": 3, "minSkills": 5, "role": "developer" },
     { "file": "24-prompt-injection-tricky.txt", "name": "DAVID OSEI", "email": "david.osei@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 4, "injectionFlagged": true, "role": "developer" },
-    { "file": "25-sparse-missing-fields.txt", "name": "ALEXANDRA MERCER", "email": "", "minExperience": 1, "minProjects": 0, "minEducation": 0, "minSkills": 3, "expectLowConfidence": true }
+    { "file": "25-sparse-missing-fields.txt", "name": "ALEXANDRA MERCER", "email": "", "minExperience": 1, "minProjects": 0, "minEducation": 0, "minSkills": 3, "expectLowConfidence": true },
+    { "file": "27-extracurricular-leader.txt", "name": "MAYA LIN", "email": "maya.lin@example.invalid", "hasGithub": true, "hasLinkedin": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 5, "minActivities": 4, "role": "student" },
+    { "file": "28-hackathon-certified.txt", "name": "DEVON BROOKS", "email": "devon.brooks@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 5, "minActivities": 4, "role": "developer" },
+    { "file": "29-volunteer-research-workshops.txt", "name": "SAMIRA PATEL", "email": "samira.patel@example.invalid", "hasGithub": true, "minExperience": 1, "minProjects": 1, "minEducation": 1, "minSkills": 5, "minActivities": 3, "role": "student" }
   ]
 }

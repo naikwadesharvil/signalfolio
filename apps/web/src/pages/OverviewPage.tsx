@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, ExternalLink, Sparkles } from 'lucide-react';
 import { ErrorState, Skeleton } from '@signalfolio/ui';
 import { HealthScorePanel } from '../components/HealthScorePanel.js';
 import { ResumeDropZone } from '../components/ResumeDropZone.js';
 import type { NavDestination, OverviewPayload } from '../types.js';
+
+const LazyCareerIntelligencePanel = lazy(() =>
+  import('../components/CareerIntelligencePanel.js').then((m) => ({
+    default: m.CareerIntelligencePanel,
+  })),
+);
 
 interface OverviewPageProps {
   data: OverviewPayload | null;
@@ -298,6 +304,10 @@ export function OverviewPage({
                 />
               </div>
             )}
+
+            <Suspense fallback={<Skeleton className="h-44 w-full rounded-2xl" />}>
+              <LazyCareerIntelligencePanel onNavigate={onNavigate} onFixed={onRetry} />
+            </Suspense>
           </div>
 
           {/* Right 1/3: Ready for recruiters checklist + Career Journal nudge */}

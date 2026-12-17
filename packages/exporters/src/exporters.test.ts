@@ -45,9 +45,40 @@ describe('@signalfolio/exporters (Phase A4 + B7 Exports)', () => {
       featured: true,
       provenance: makeProvenance('github'),
     });
+    profile.activities.push({
+      id: 'act1',
+      type: 'club_leadership',
+      title: 'ACM Systems Chapter President',
+      organization: 'Cascade State University',
+      role: 'President',
+      startDate: '2020-09',
+      description: 'Led weekly distributed systems reading group.',
+      skills: ['TypeScript'],
+      relatedProjectIds: ['p1'],
+      evidenceIds: [],
+      visibility: 'recruiter-only',
+      order: 0,
+      provenance: makeProvenance('typed'),
+    });
+    profile.activities.push({
+      id: 'act-hidden',
+      type: 'sports_arts',
+      title: 'Hidden Draft Club',
+      organization: 'Private',
+      role: '',
+      description: 'Should not appear in PDF.',
+      skills: [],
+      relatedProjectIds: [],
+      evidenceIds: [],
+      visibility: 'hidden',
+      order: 1,
+      provenance: makeProvenance('typed'),
+    });
 
     const html = renderAtsResumeHtml(profile);
     expect(html).toContain('Jordan Vance');
+    expect(html).toContain('ACM Systems Chapter President');
+    expect(html).not.toContain('Hidden Draft Club');
 
     const pdfBytes = await exportResumePdfBuffer(profile);
     expect(pdfBytes.byteLength).toBeGreaterThan(2000);

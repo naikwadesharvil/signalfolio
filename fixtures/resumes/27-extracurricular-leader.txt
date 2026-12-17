@@ -1,0 +1,30 @@
+MAYA LIN
+Computer Science Undergraduate & Campus Tech Leader
+maya.lin@example.invalid | https://github.com/maya-lin-synth | linkedin.com/in/maya-lin-synth
+
+SUMMARY
+Senior CS student combining backend engineering with campus engineering leadership across 350+ student developers.
+
+EDUCATION
+B.S. Computer Science, Pacific Coast University (Expected May 2027) — GPA: 3.91
+
+EXPERIENCE
+Software Engineering Intern, Cascade Cloud — Summer 2025
+- Built multi-region webhook dispatch queue in TypeScript reducing retry backlog by 48%.
+
+PROJECTS
+CampusPulse — Real-time room occupancy tracker for 14 campus buildings (TypeScript, React, Postgres)
+
+POSITIONS OF RESPONSIBILITY
+- President — ACM Student Chapter, Pacific Coast University (2024 – Present)
+  Organized weekly systems engineering study groups for 120 members and mentored 18 freshman teams.
+- Workshop Lead — Women in Computing Club (2024 – 2026)
+  Ran 8 hands-on TypeScript and Git workshops across 240 attendees.
+
+EXTRACURRICULAR & ACHIEVEMENTS
+- 1st Place Track Winner — TreeHacks Hackathon, Stanford ACM (2025)
+- Peer Mentor — First-Year CS Bridge Program (2024 – 2025)
+- Varsity Debate Team Captain — Pacific Forensics Union (2023 – 2025)
+
+SKILLS
+TypeScript, React, Postgres, Python, Git, Public Speaking

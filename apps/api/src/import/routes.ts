@@ -33,6 +33,8 @@ import {
   type ResumeFileKind,
 } from './extract.js';
 import { importGithubRepos } from './github.js';
+import { realtimeBus } from '../realtime/bus.js';
+import { applyProfileMergeDecisions, computeProfileMergeDiff } from './diff-merge.js';
 
 const GithubImportSchema = z.object({
   username: z.string().min(1).max(60),
@@ -70,11 +72,22 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
   }) {
     const isCancelled = () => cancelledJobs.has(opts.docId);
 
+    const emitProgress = (stage: string, progressPct: number, extra?: Record<string, unknown>) => {
+      realtimeBus.publish(`user:${opts.userId}`, 'parse.progress', {
+        documentId: opts.docId,
+        filename: opts.filename,
+        stage,
+        progressPct,
+        ...extra,
+      });
+    };
+
     try {
       await dbCtx.db
         .update(sourceDocuments)
         .set({ stage: 'reading', progressPct: 25, updatedAt: new Date() })
         .where(eq(sourceDocuments.id, opts.docId));
+      emitProgress('reading', 25);
 
       const outcome = await extractTextFromBuffer(opts.bytes, opts.kind, {
         enableOcr: opts.enableOcr,
@@ -94,6 +107,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
             updatedAt: new Date(),
           })
           .where(eq(sourceDocuments.id, opts.docId));
+        emitProgress('scanned', 100);
         return;
       }
 
@@ -101,6 +115,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
         .update(sourceDocuments)
         .set({ stage: 'understanding', progressPct: 58, updatedAt: new Date() })
         .where(eq(sourceDocuments.id, opts.docId));
+      emitProgress('understanding', 58);
 
       if (isCancelled()) return;
 
@@ -131,6 +146,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
         .update(sourceDocuments)
         .set({ stage: 'checking', progressPct: 86, updatedAt: new Date() })
         .where(eq(sourceDocuments.id, opts.docId));
+      emitProgress('checking', 86);
 
       if (isCancelled()) return;
 
@@ -145,6 +161,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
           updatedAt: new Date(),
         })
         .where(eq(sourceDocuments.id, opts.docId));
+      emitProgress('review', 100);
     } catch (err) {
       if (isCancelled()) return;
       const msg =
@@ -163,6 +180,7 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
           updatedAt: new Date(),
         })
         .where(eq(sourceDocuments.id, opts.docId));
+      emitProgress('failed', 0, { error: msg });
     } finally {
       // Delete raw uploaded file immediately after parsing by default
       await storage.delete(opts.storagePath).catch(() => {});
@@ -596,10 +614,12 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
       return c.json({ error: 'career_profile_missing' }, 404);
     }
 
+    const nextRev = (cp.revision ?? 1) + 1;
     const [updated] = await dbCtx.db
       .update(careerProfiles)
       .set({
         doc: parsedProfile.data,
+        revision: nextRev,
         reviewedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -609,7 +629,13 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
     await dbCtx.db.insert(careerProfileRevisions).values({
       careerProfileId: cp.id,
       userId: user.id,
+      revision: nextRev,
       doc: parsedProfile.data,
+      source: 'import',
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRev,
       source: 'import',
     });
 
@@ -664,10 +690,12 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
     }
 
     const now = new Date();
+    const nextRev = (cp.revision ?? 1) + 1;
     const [updatedProfile] = await dbCtx.db
       .update(careerProfiles)
       .set({
         doc: parsedProfile.data,
+        revision: nextRev,
         reviewedAt: now,
         updatedAt: now,
       })
@@ -677,8 +705,14 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
     await dbCtx.db.insert(careerProfileRevisions).values({
       careerProfileId: cp.id,
       userId: user.id,
+      revision: nextRev,
       doc: parsedProfile.data,
       source: 'import',
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRev,
+      source: 'import-autobuild',
     });
 
     await dbCtx.db
@@ -791,6 +825,114 @@ export function createImportRoutes(dbCtx: DatabaseContext, storage: StorageAdapt
         reason: built.reason,
       },
     });
+  });
+
+  router.post('/:id/diff', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const docRows = await dbCtx.db
+      .select()
+      .from(sourceDocuments)
+      .where(and(eq(sourceDocuments.id, id), eq(sourceDocuments.userId, user.id)))
+      .limit(1);
+    const srcDoc = docRows[0];
+    if (!srcDoc) return c.json({ error: 'not_found' }, 404);
+
+    const body = await c.req.json().catch(() => null);
+    const fallbackDoc = (srcDoc.parseResult as { doc?: unknown } | null)?.doc;
+    const incomingParsed = CareerProfileDocSchema.safeParse(body?.doc ?? fallbackDoc);
+    if (!incomingParsed.success) {
+      return c.json({ error: 'validation_error', issues: incomingParsed.error.issues }, 400);
+    }
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 404);
+
+    const diff = computeProfileMergeDiff(cp.doc, incomingParsed.data);
+    return c.json(diff);
+  });
+
+  router.post('/:id/merge', async (c) => {
+    const user = requireAuth(c);
+    const id = c.req.param('id');
+    const docRows = await dbCtx.db
+      .select()
+      .from(sourceDocuments)
+      .where(and(eq(sourceDocuments.id, id), eq(sourceDocuments.userId, user.id)))
+      .limit(1);
+    const srcDoc = docRows[0];
+    if (!srcDoc) return c.json({ error: 'not_found' }, 404);
+
+    const body = await c.req.json().catch(() => null);
+    const fallbackDoc = (srcDoc.parseResult as { doc?: unknown } | null)?.doc;
+    const incomingParsed = CareerProfileDocSchema.safeParse(body?.doc ?? fallbackDoc);
+    if (!incomingParsed.success) {
+      return c.json({ error: 'validation_error', issues: incomingParsed.error.issues }, 400);
+    }
+
+    const decisions =
+      body?.decisions && typeof body.decisions === 'object'
+        ? (body.decisions as Record<string, boolean>)
+        : {};
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'career_profile_missing' }, 404);
+
+    const mergedDoc = applyProfileMergeDecisions(cp.doc, incomingParsed.data, decisions);
+    const nextRev = (cp.revision ?? 1) + 1;
+    const now = new Date();
+
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({
+        doc: mergedDoc,
+        revision: nextRev,
+        reviewedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(careerProfiles.id, cp.id), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: cp.id,
+      userId: user.id,
+      revision: nextRev,
+      doc: mergedDoc,
+      source: 'resume-merge',
+    });
+
+    await dbCtx.db
+      .update(sourceDocuments)
+      .set({ status: 'confirmed', stage: 'completed', progressPct: 100, updatedAt: now })
+      .where(and(eq(sourceDocuments.id, srcDoc.id), eq(sourceDocuments.userId, user.id)));
+
+    if (srcDoc.storagePath && srcDoc.storagePath !== 'inline-text') {
+      await storage.delete(srcDoc.storagePath).catch(() => {});
+    }
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRev,
+      source: 'resume-merge',
+    });
+
+    await dbCtx.db.insert(auditLog).values({
+      userId: user.id,
+      action: 'import.merge',
+      target: srcDoc.id,
+      meta: { acceptedCount: Object.values(decisions).filter(Boolean).length },
+    });
+
+    return c.json({ careerProfile: updated });
   });
 
   router.post('/github', async (c) => {

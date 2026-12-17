@@ -5,8 +5,9 @@ import type {
   MotionIntensity,
   PalettePreset,
   TemplateKey,
+  WorldKey,
 } from '@signalfolio/schema';
-import { PortfolioStage, type SceneData } from '@signalfolio/scenes';
+import { PortfolioStage, WorldStage, type SceneData } from '@signalfolio/scenes';
 import {
   Box,
   CheckCircle2,
@@ -97,6 +98,9 @@ export function TemplatesPage({
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateKey>(
     activePortfolio?.draftDoc.templateKey ?? 'cinematic',
   );
+  const [selectedWorld, setSelectedWorld] = useState<WorldKey>(
+    activePortfolio?.draftDoc.worldKey ?? 'galaxy',
+  );
   const [palette, setPalette] = useState<PalettePreset>(
     activePortfolio?.draftDoc.palette ?? 'signal-lime',
   );
@@ -111,7 +115,7 @@ export function TemplatesPage({
   );
   const [audienceFilter, setAudienceFilter] = useState<string>('All');
   const [intensityFilter, setIntensityFilter] = useState<string>('All');
-  const [previewKind, setPreviewKind] = useState<'3d' | 'dom'>('3d');
+  const [previewKind, setPreviewKind] = useState<'3d' | 'world' | 'dom'>('3d');
   const [applying, setApplying] = useState(false);
 
   const filteredTemplates = useMemo(
@@ -180,6 +184,7 @@ export function TemplatesPage({
       const nextDoc = {
         ...activePortfolio.draftDoc,
         templateKey: selectedTemplate,
+        worldKey: selectedWorld,
         palette,
         density,
         motionIntensity,
@@ -374,6 +379,15 @@ export function TemplatesPage({
               </button>
               <button
                 type="button"
+                onClick={() => setPreviewKind('world')}
+                className={`px-2.5 py-1 rounded-md ${
+                  previewKind === 'world' ? 'bg-[var(--surface-2)] text-[var(--signal)]' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Live World
+              </button>
+              <button
+                type="button"
                 onClick={() => setPreviewKind('dom')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md ${
                   previewKind === 'dom' ? 'bg-[var(--surface-2)] text-[var(--signal)]' : 'text-[var(--text-muted)]'
@@ -384,12 +398,49 @@ export function TemplatesPage({
             </div>
           </div>
 
+          <div className="px-4 py-2 border-b border-[var(--border)] bg-[var(--surface-1)] flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="text-[var(--text-muted)] font-mono-data">3D World:</span>
+            {([
+              ['galaxy', 'Skill Galaxy'],
+              ['journey', 'Career Journey'],
+              ['hall', 'Achievement Hall'],
+              ['campus', 'Campus'],
+              ['hub', 'Hub Portals'],
+              ['none', 'Off'],
+            ] as const).map(([wk, wLabel]) => (
+              <button
+                key={wk}
+                type="button"
+                onClick={() => {
+                  setSelectedWorld(wk);
+                  if (wk !== 'none') setPreviewKind('world');
+                }}
+                className={`px-2 py-0.5 rounded border ${
+                  selectedWorld === wk
+                    ? 'border-[var(--signal)] text-[var(--signal)] bg-[var(--surface-2)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)]'
+                }`}
+              >
+                {wLabel}
+              </button>
+            ))}
+          </div>
+
           {!sceneData ? (
             <div className="p-6">
               <EmptyState
                 icon={<Layers className="w-5 h-5" />}
                 title="Add Career Profile items to preview"
                 description="Your live 3D preview draws directly from your Career Profile — no dummy filler is invented."
+              />
+            </div>
+          ) : previewKind === 'world' && profile ? (
+            <div className="p-3 bg-[#050506]" data-testid="live-world-stage">
+              <WorldStage
+                profile={profile}
+                worldKey={selectedWorld === 'none' ? 'galaxy' : selectedWorld}
+                height={430}
+                onWorldChange={(nextW) => setSelectedWorld(nextW)}
               />
             </div>
           ) : previewKind === '3d' ? (

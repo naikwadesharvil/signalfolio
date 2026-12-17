@@ -1,6 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Eye, Link2, ShieldCheck, Users } from 'lucide-react';
-import { EmptyState, ErrorState, Skeleton } from '@signalfolio/ui';
+import { Activity, BarChart3, Bell, Eye, Link2, ShieldCheck, Users } from 'lucide-react';
+import { EmptyState, ErrorState, Skeleton, useToast } from '@signalfolio/ui';
+import { useChannel } from '../lib/realtime.js';
+
+interface LiveNowEvent {
+  id: string;
+  eventType: string;
+  section: string;
+  itemId: string;
+  referrerType: string;
+  deviceClass: string;
+  linkLabel: string;
+  durationSec: number;
+  createdAt: string;
+}
+
+interface LiveNowPayload {
+  viewersNow: number;
+  sectionDistribution: Record<string, number>;
+  avgEngagementSec: number;
+  recentEvents: LiveNowEvent[];
+}
 
 interface AnalyticsPayload {
   portfolios: Array<{ id: string; title: string; subdomain: string }>;
@@ -55,27 +75,83 @@ function BreakdownBars({
   );
 }
 
-export function AnalyticsPage() {
+export function AnalyticsPage({ userId }: { userId?: string }) {
+  const { pushToast } = useToast();
   const [data, setData] = useState<AnalyticsPayload | null>(null);
+  const [liveNow, setLiveNow] = useState<LiveNowPayload>({
+    viewersNow: 0,
+    sectionDistribution: {},
+    avgEngagementSec: 0,
+    recentEvents: [],
+  });
   const [selectedPortId, setSelectedPortId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [browserAlerts, setBrowserAlerts] = useState(
+    () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
+  );
 
   const loadAnalytics = useCallback(async (portId: string) => {
     setLoading(true);
     setError(null);
     try {
       const qs = portId ? `?portfolioId=${encodeURIComponent(portId)}` : '';
-      const res = await fetch(`/api/analytics${qs}`, { credentials: 'include' });
+      const [res, liveRes] = await Promise.all([
+        fetch(`/api/analytics${qs}`, { credentials: 'include' }),
+        fetch(`/api/analytics/live-now${qs}`, { credentials: 'include' }),
+      ]);
       if (!res.ok) throw new Error(`Failed to load analytics (${res.status})`);
       const json = (await res.json()) as AnalyticsPayload;
       setData(json);
+      if (liveRes.ok) {
+        setLiveNow((await liveRes.json()) as LiveNowPayload);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load analytics');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useChannel(
+    userId ? [`user:${userId}`] : [],
+    (env) => {
+      if (env.type !== 'analytics.tick') return;
+      if (selectedPortId && env.data['portfolioId'] !== selectedPortId) return;
+      setLiveNow((prev) => ({
+        viewersNow: Number(env.data['activeViewersCount'] ?? prev.viewersNow),
+        sectionDistribution:
+          (env.data['sectionDistribution'] as Record<string, number> | undefined) ??
+          prev.sectionDistribution,
+        avgEngagementSec: prev.avgEngagementSec,
+        recentEvents: [
+          {
+            id: env.id,
+            eventType: String(env.data['eventType'] ?? 'view'),
+            section: String(env.data['section'] ?? 'hero'),
+            itemId: String(env.data['itemId'] ?? ''),
+            referrerType: String(env.data['referrerType'] ?? 'direct'),
+            deviceClass: String(env.data['deviceClass'] ?? 'desktop'),
+            linkLabel: String(env.data['linkLabel'] ?? 'Public URL'),
+            durationSec: Number(env.data['durationSec'] ?? 0),
+            createdAt: env.timestamp,
+          },
+          ...prev.recentEvents,
+        ].slice(0, 24),
+      }));
+    },
+    Boolean(userId),
+  );
+
+  async function enableBrowserAlerts() {
+    if (typeof Notification === 'undefined') return;
+    const perm = await Notification.requestPermission();
+    setBrowserAlerts(perm === 'granted');
+    pushToast({
+      title: perm === 'granted' ? 'Share-link notifications enabled' : 'Notifications declined',
+      tone: perm === 'granted' ? 'ok' : 'info',
+    });
+  }
 
   useEffect(() => {
     void loadAnalytics(selectedPortId);
@@ -125,6 +201,58 @@ export function AnalyticsPage() {
             </option>
           ))}
         </select>
+      </div>
+
+      {/* Live Now Real-Time Presence & Stream */}
+      <div className="hairline-card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[var(--signal)]" />
+            <h2 className="text-sm font-medium">Live now · Realtime Feed</h2>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-data px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              ● {liveNow.viewersNow} viewing now
+            </span>
+            {liveNow.avgEngagementSec > 0 && (
+              <span className="text-[11px] font-mono-data text-[var(--text-muted)]">
+                Avg engagement: {liveNow.avgEngagementSec}s
+              </span>
+            )}
+          </div>
+          {typeof Notification !== 'undefined' && !browserAlerts && (
+            <button
+              type="button"
+              onClick={() => void enableBrowserAlerts()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[11px] hover:border-[var(--signal)]"
+            >
+              <Bell className="w-3 h-3" /> Enable share-link alerts
+            </button>
+          )}
+        </div>
+
+        {liveNow.recentEvents.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">
+            Waiting for live visitor events (referrer type, device class, 3D item opens, game plays). Raw logs retain for 30 days without cookies or IPs.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+            {liveNow.recentEvents.slice(0, 6).map((ev) => (
+              <div
+                key={ev.id}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 flex items-center justify-between gap-2"
+              >
+                <div className="truncate">
+                  <span className="font-mono-data text-[var(--signal)] mr-1.5">{ev.eventType}</span>
+                  <span>
+                    {ev.itemId ? `#${ev.itemId}` : ev.section || 'hero'} · {ev.linkLabel}
+                  </span>
+                </div>
+                <span className="font-mono-data text-[10px] text-[var(--text-muted)] shrink-0">
+                  {ev.deviceClass} · {ev.referrerType}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* KPI Row */}

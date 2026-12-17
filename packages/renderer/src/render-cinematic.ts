@@ -1,4 +1,8 @@
-import type { DeliveryMode } from '@signalfolio/schema';
+import {
+  ACTIVITY_TYPE_LABELS,
+  EVIDENCE_TRUST_LABELS,
+  type DeliveryMode,
+} from '@signalfolio/schema';
 import type { RenderPortfolioOptions } from './render-html.js';
 import { escapeHtml, safeJsonForScript, sanitizeUrl } from './security.js';
 import { buildJsonLd } from './seo.js';
@@ -40,6 +44,11 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
       ]
     : profile.projects;
 
+  const visibleActivities = (profile.activities ?? [])
+    .filter((a) => a.visibility === 'public')
+    .sort((a, b) => a.order - b.order);
+  const evidenceMap = new Map((profile.evidence ?? []).map((ev) => [ev.id, ev]));
+
   const visibleSections = [...portfolio.sections]
     .filter((s) => s.visible)
     .sort((a, b) => a.order - b.order);
@@ -51,7 +60,10 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
   const hasSkills = visibleKindSet.has('skills') && profile.skills.length > 0;
   const hasProjects = visibleKindSet.has('projects') && orderedProjects.length > 0;
   const hasExperience = visibleKindSet.has('experience') && profile.experience.length > 0;
+  const hasActivities = visibleKindSet.has('activities') && visibleActivities.length > 0;
   const hasAwards = visibleKindSet.has('awards') && profile.awards.length > 0;
+  const worldKey = portfolio.worldKey ?? 'galaxy';
+  const hasExploreWorld = worldKey !== 'none';
   const hasEmail = Boolean(profile.basics.email && profile.basics.email.trim());
   const sanitizedWebsite = sanitizeUrl(profile.basics.website);
   const validLinks = profile.basics.links
@@ -66,7 +78,9 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     ...(hasSkills ? [{ id: 'skills', href: '#skills', label: 'Expertise' }] : []),
     ...(hasProjects ? [{ id: 'projects', href: '#projects', label: 'Work' }] : []),
     ...(hasExperience ? [{ id: 'experience', href: '#experience', label: 'Experience' }] : []),
+    ...(hasActivities ? [{ id: 'activities', href: '#activities', label: 'Activities' }] : []),
     ...(hasAwards ? [{ id: 'awards', href: '#awards', label: 'Recognition' }] : []),
+    ...(hasExploreWorld ? [{ id: 'explore', href: '#explore', label: '3D World' }] : []),
     ...(hasPlay ? [{ id: 'play', href: '#play', label: 'Play' }] : []),
     ...(hasContact ? [{ id: 'contact', href: '#contact', label: 'Contact' }] : []),
   ];
@@ -110,6 +124,8 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     enableGame: cfg.enableGame,
     gamePhrase,
     gameScriptUrl: opts.gameScriptUrl ?? '/sf-scene/sf-game.js',
+    worldKey,
+    worldScriptUrl: opts.worldScriptUrl ?? '/sf-scene/worlds/sf-worlds.js',
     structColor: accent.struct,
     accentColor: accent.accent,
     portrait: hasPhoto && portrait
@@ -1359,6 +1375,58 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
     }
 
     ${
+      hasActivities
+        ? `<!-- 6b. Leadership, Activities & Achievements -->
+    <section id="activities" class="sf-section" aria-labelledby="h-activities">
+      <span class="sf-label">Co-Curricular &amp; Impact</span>
+      <h2 id="h-activities" class="sf-display-silver sf-section-word" style="margin-top:8px;" data-sf-reveal="heading">Activities</h2>
+
+      <div class="sf-awards-list">
+        ${visibleActivities
+          .map((act) => {
+            const evItems = act.evidenceIds
+              .map((eid) => evidenceMap.get(eid))
+              .filter((ev): ev is NonNullable<typeof ev> => Boolean(ev));
+            const topEv = evItems.sort((a, b) => b.trustLevel - a.trustLevel)[0];
+            const trustLabel = topEv
+              ? topEv.trustLevel === 4 && topEv.endorsement
+                ? `Endorsed by ${topEv.endorsement.endorserName} (identity not verified)`
+                : EVIDENCE_TRUST_LABELS[topEv.trustLevel]
+              : EVIDENCE_TRUST_LABELS[0];
+            const dates = [act.startDate, act.endDate].filter(Boolean).join(' – ');
+            return `<article class="sf-award-row" id="item-${escapeHtml(act.id)}">
+              <div class="sf-award-meta">
+                <span>${escapeHtml(ACTIVITY_TYPE_LABELS[act.type])}</span>
+                ${act.organization ? `<br/><span>${escapeHtml(act.organization)}</span>` : ''}
+                ${dates ? `<br/><span>${escapeHtml(dates)}</span>` : ''}
+                <br/><span style="color:var(--c-accent);">${escapeHtml(trustLabel)}</span>
+              </div>
+              <div class="sf-award-body">
+                <h3 style="margin:0;font-size:clamp(1.2rem, 2.1vw, 1.75rem);font-weight:700;">${escapeHtml(act.title)}${act.role ? ` <span style="font-weight:400;color:var(--c-muted);">· ${escapeHtml(act.role)}</span>` : ''}</h3>
+                ${act.description ? `<p style="margin:8px 0 0;color:var(--c-muted);font-size:15px;">${highlightSummaryMetrics(act.description)}</p>` : ''}
+                ${act.impact ? `<p style="margin:6px 0 0;color:var(--c-accent);font-size:14px;font-weight:600;">${escapeHtml(act.impact)}</p>` : ''}
+                ${
+                  evItems.length > 0
+                    ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:12px;">${evItems
+                        .map((ev) => {
+                          const u = sanitizeUrl(ev.url);
+                          return u
+                            ? `<a href="${escapeHtml(u)}" rel="noopener noreferrer" style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;min-height:44px;display:inline-flex;align-items:center;">${escapeHtml(ev.title)} ↗</a>`
+                            : `<span style="font-size:12px;color:var(--c-muted);">${escapeHtml(ev.title)}</span>`;
+                        })
+                        .join('')}</div>`
+                    : ''
+                }
+              </div>
+            </article>`;
+          })
+          .join('')}
+      </div>
+    </section>`
+        : ''
+    }
+
+    ${
       hasAwards
         ? `<!-- 7. Research & Recognition -->
     <section id="awards" class="sf-section" aria-labelledby="h-awards">
@@ -1378,6 +1446,39 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
           )
           .join('')}
       </div>
+    </section>`
+        : ''
+    }
+
+    ${
+      hasExploreWorld
+        ? `<!-- 7b. Interactive 3D World -->
+    <section id="explore" class="sf-section" aria-labelledby="h-explore">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+        <div>
+          <span class="sf-label">Interactive Career Space · ${escapeHtml(worldKey.toUpperCase())}</span>
+          <h2 id="h-explore" class="sf-display-silver sf-section-word" style="margin-top:8px;">Explore <em class="sf-italic-accent">World</em></h2>
+        </div>
+        <button type="button" id="sf-launch-world" class="sf-btn-secondary" style="min-height:44px;padding:0 18px;">Load 3D World</button>
+      </div>
+      <div id="sf-world-stage" style="margin-top:24px;min-height:520px;border:1px solid var(--c-hairline);background:var(--c-surface-1);padding:20px;">
+        <p style="margin:0 0 12px;color:var(--c-muted);font-size:13px;">Interactive ${escapeHtml(worldKey)} world loads here. Full accessible career graph remains available below.</p>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;">
+          ${orderedProjects.slice(0, 6).map((p) => `<li><strong>${escapeHtml(p.name)}</strong>${p.outcome ? ` — ${escapeHtml(p.outcome)}` : ''}</li>`).join('')}
+          ${visibleActivities.slice(0, 6).map((a) => `<li><strong>${escapeHtml(a.title)}</strong> (${escapeHtml(ACTIVITY_TYPE_LABELS[a.type])})</li>`).join('')}
+        </ul>
+      </div>
+      <script id="sf-world-data" type="application/json">${safeJsonForScript({
+        worldKey,
+        ownerName: profile.basics.name,
+        headline: profile.basics.headline,
+        primaryColor: accent.accent,
+        secondaryColor: accent.struct,
+        bgColor: '#050506',
+        qualitySetting: 'auto',
+        motionIntensity: portfolio.motionIntensity,
+        profile,
+      })}</script>
     </section>`
         : ''
     }
@@ -1594,6 +1695,17 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
             } catch (e) {}
           })();
         </script>`
+      : ''
+  }
+  ${
+    opts.liveScriptUrl && opts.liveSubdomain && opts.livePortfolioId
+      ? `<script id="sf-live-config" type="application/json">${safeJsonForScript({
+          subdomain: opts.liveSubdomain,
+          portfolioId: opts.livePortfolioId,
+          analyticsEndpoint: opts.analyticsEndpoint,
+          showBadge: Boolean(portfolio.showLiveViewersBadge),
+        })}</script>
+  <script type="module" src="${escapeHtml(opts.liveScriptUrl)}" defer></script>`
       : ''
   }
 </body>

@@ -7,7 +7,7 @@ import {
   Paragraph,
   TextRun,
 } from 'docx';
-import type { CareerProfileDoc } from '@signalfolio/schema';
+import { ACTIVITY_TYPE_LABELS, type CareerProfileDoc } from '@signalfolio/schema';
 
 function sectionHeading(title: string): Paragraph {
   return new Paragraph({
@@ -194,6 +194,30 @@ export async function exportResumeDocxBuffer(profile: CareerProfileDoc): Promise
           ],
         }),
       );
+    }
+  }
+
+  const visibleActivities = (profile.activities ?? [])
+    .filter((a) => a.visibility !== 'hidden')
+    .sort((a, b) => a.order - b.order);
+
+  if (visibleActivities.length > 0) {
+    children.push(sectionHeading('Leadership, Extracurriculars & Certifications'));
+    for (const act of visibleActivities) {
+      const dates = [act.startDate, act.endDate].filter(Boolean).join(' – ');
+      const meta = [ACTIVITY_TYPE_LABELS[act.type], act.organization, dates].filter(Boolean).join(' · ');
+      children.push(
+        new Paragraph({
+          spacing: { before: 80, after: 30 },
+          children: [
+            new TextRun({ text: act.title, bold: true, size: 21, color: '14161A' }),
+            new TextRun({ text: act.role ? ` — ${act.role}` : '', size: 20, color: '374151' }),
+            new TextRun({ text: meta ? ` (${meta})` : '', size: 18, color: '6B7280' }),
+          ],
+        }),
+      );
+      if (act.description) children.push(bulletParagraph(act.description));
+      if (act.impact) children.push(bulletParagraph(`Outcome: ${act.impact}`));
     }
   }
 

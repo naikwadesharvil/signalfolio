@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   CareerProfileDocSchema,
   makeProvenance,
@@ -21,22 +21,38 @@ import {
 import { ErrorState, Skeleton, SourceChip, useToast } from '@signalfolio/ui';
 import { CareerJournalPanel } from '../components/CareerJournalPanel.js';
 import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
+import {
+  enqueueOfflineProfileSave,
+  flushOfflineProfileQueue,
+  readOfflineProfileQueue,
+  useChannel,
+} from '../lib/realtime.js';
 import type { CareerProfileRow, RevisionSummary } from '../types.js';
+
+const LazyActivitiesPanel = lazy(() =>
+  import('../components/ActivitiesPanel.js').then((m) => ({ default: m.ActivitiesPanel })),
+);
+const LazyEvidenceVaultPanel = lazy(() =>
+  import('../components/EvidenceVaultPanel.js').then((m) => ({ default: m.EvidenceVaultPanel })),
+);
 
 type ProfileSection =
   | 'basics'
   | 'experience'
   | 'projects'
+  | 'activities'
+  | 'evidence'
   | 'skills'
   | 'education'
   | 'awards'
   | 'journal';
 
 interface CareerProfilePageProps {
+  userId?: string;
   onProfileSaved: () => void;
 }
 
-export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
+export function CareerProfilePage({ userId, onProfileSaved }: CareerProfilePageProps) {
   const { pushToast } = useToast();
   const [row, setRow] = useState<CareerProfileRow | null>(null);
   const [doc, setDoc] = useState<CareerProfileDoc | null>(null);
@@ -47,6 +63,12 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queuedCount, setQueuedCount] = useState(() => readOfflineProfileQueue().length);
+  const [conflictState, setConflictState] = useState<{
+    serverRevision: number;
+    serverProfile: CareerProfileDoc;
+    conflictingSections: string[];
+  } | null>(null);
 
   // Evidence-bound AI inline diff state
   const [aiDiff, setAiDiff] = useState<{
@@ -88,7 +110,35 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
     void loadProfile();
   }, []);
 
-  async function handleSave() {
+  const { status: liveSyncStatus } = useChannel(
+    userId ? [`user:${userId}`] : [],
+    (env) => {
+      if (env.type !== 'profile.changed') return;
+      const incomingRev = typeof env.data['revision'] === 'number' ? env.data['revision'] : null;
+      if (incomingRev !== null && row?.revision !== undefined && incomingRev <= row.revision) {
+        return;
+      }
+      void loadProfile();
+    },
+    Boolean(userId),
+  );
+
+  useEffect(() => {
+    if (liveSyncStatus !== 'live' && (typeof navigator === 'undefined' || !navigator.onLine)) return;
+    if (readOfflineProfileQueue().length === 0) return;
+    void flushOfflineProfileQueue().then((res) => {
+      setQueuedCount(readOfflineProfileQueue().length);
+      if (res.conflict) {
+        setConflictState(res.conflict);
+      } else if (res.flushed > 0) {
+        void loadProfile();
+        onProfileSaved();
+        pushToast({ title: `Synced ${res.flushed} queued profile edit(s)`, tone: 'ok' });
+      }
+    });
+  }, [liveSyncStatus, onProfileSaved, pushToast]);
+
+  async function handleSave(forceOverwrite = false) {
     if (!doc) return;
     const validated = CareerProfileDocSchema.safeParse(doc);
     if (!validated.success) {
@@ -100,34 +150,73 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
       return;
     }
 
+    const expectedRev = !forceOverwrite ? row?.revision : undefined;
     setSaving(true);
     try {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (typeof expectedRev === 'number') {
+        headers['If-Match'] = String(expectedRev);
+      }
       const res = await fetch('/api/career-profile', {
         method: 'PUT',
-        headers: { 'content-type': 'application/json' },
+        headers,
         credentials: 'include',
-        body: JSON.stringify({ doc: validated.data, source: 'edit' }),
+        body: JSON.stringify({
+          doc: validated.data,
+          baseRevision: expectedRev,
+          source: forceOverwrite ? 'conflict-override' : 'edit',
+        }),
       });
+      if (res.status === 409) {
+        const conflictJson = (await res.json()) as {
+          serverRevision: number;
+          serverProfile: CareerProfileDoc;
+          conflictingSections: string[];
+        };
+        setConflictState(conflictJson);
+        pushToast({
+          title: 'Changed on another device',
+          description: 'Review the conflict banner to keep the server version or apply yours.',
+          tone: 'danger',
+        });
+        return;
+      }
       if (!res.ok) throw new Error('Save failed');
       const data = (await res.json()) as {
         careerProfile: CareerProfileRow;
         revisions: RevisionSummary[];
+        merged?: boolean;
       };
+      setConflictState(null);
       setRow(data.careerProfile);
       setDoc(data.careerProfile.doc);
       setRevisions(data.revisions);
       onProfileSaved();
       pushToast({
-        title: 'Career Profile saved',
+        title: data.merged ? 'Career Profile merged & saved' : 'Career Profile saved',
         description: 'Revision recorded and ready for portfolios.',
         tone: 'ok',
       });
     } catch (err) {
-      pushToast({
-        title: 'Save failed',
-        description: err instanceof Error ? err.message : 'Unexpected error',
-        tone: 'danger',
-      });
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        enqueueOfflineProfileSave({
+          doc: validated.data,
+          baseRevision: expectedRev,
+          source: 'offline-queue',
+        });
+        setQueuedCount(readOfflineProfileQueue().length);
+        pushToast({
+          title: 'Saved offline — queued for sync',
+          description: 'Changes will replay automatically when your connection resumes.',
+          tone: 'info',
+        });
+      } else {
+        pushToast({
+          title: 'Save failed',
+          description: err instanceof Error ? err.message : 'Unexpected error',
+          tone: 'danger',
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -288,6 +377,8 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
     { id: 'basics', label: 'Basics' },
     { id: 'experience', label: 'Experience', count: doc.experience.length },
     { id: 'projects', label: 'Projects', count: doc.projects.length },
+    { id: 'activities', label: 'Extras & Activities', count: doc.activities?.length ?? 0 },
+    { id: 'evidence', label: 'Evidence Vault', count: doc.evidence?.length ?? 0 },
     { id: 'skills', label: 'Skills', count: doc.skills.length },
     { id: 'education', label: 'Education', count: doc.education.length },
     { id: 'awards', label: 'Awards', count: doc.awards.length },
@@ -296,12 +387,57 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
 
   return (
     <div className="space-y-5">
+      {conflictState && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="text-xs">
+            <div className="font-semibold text-amber-200">
+              Changed on another device or tab (rev #{conflictState.serverRevision})
+            </div>
+            <div className="text-[var(--text-muted)] mt-0.5">
+              Conflicting sections: {conflictState.conflictingSections.join(', ')}. Choose which copy to keep.
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDoc(conflictState.serverProfile);
+                setRow({ ...row, revision: conflictState.serverRevision, doc: conflictState.serverProfile });
+                setConflictState(null);
+                pushToast({ title: 'Loaded latest server profile', tone: 'info' });
+              }}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-xs font-medium"
+            >
+              Use Server Version
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave(true)}
+              className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[#09090B] text-xs font-semibold"
+            >
+              Keep My Version
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Studio Action Bar */}
       <div className="hairline-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Career Profile · Resume Studio</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-semibold tracking-tight">Career Profile · Resume Studio</h1>
+            {userId && (
+              <span className="text-[10px] font-mono-data uppercase px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)]">
+                Sync: {liveSyncStatus}
+                {queuedCount > 0 ? ` · ${queuedCount} queued` : ''}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[var(--text-muted)]">
-            Single source of truth. Every entry carries provenance.
+            Single source of truth (rev #{row.revision ?? 1}). Every entry carries provenance.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -347,7 +483,7 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
           </button>
           <button
             type="button"
-            onClick={handleSave}
+            onClick={() => void handleSave(false)}
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60"
             style={{ backgroundColor: 'var(--signal)', color: 'var(--signal-ink)' }}
@@ -1025,6 +1161,22 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
             </div>
           )}
 
+          {activeSection === 'activities' && (
+            <Suspense fallback={<Skeleton className="h-48 w-full rounded-xl" />}>
+              <LazyActivitiesPanel doc={doc} onChange={(nextDoc) => setDoc(nextDoc)} />
+            </Suspense>
+          )}
+
+          {activeSection === 'evidence' && (
+            <Suspense fallback={<Skeleton className="h-48 w-full rounded-xl" />}>
+              <LazyEvidenceVaultPanel
+                doc={doc}
+                onChange={(nextDoc) => setDoc(nextDoc)}
+                onSavedOnServer={onProfileSaved}
+              />
+            </Suspense>
+          )}
+
           {activeSection === 'journal' && (
             <CareerJournalPanel
               doc={doc}
@@ -1095,13 +1247,30 @@ export function CareerProfilePage({ onProfileSaved }: CareerProfilePageProps) {
             )}
 
             {doc.skills.length > 0 && (
-              <div>
+              <div className="mb-4">
                 <h3 className="text-[10px] font-mono-data uppercase tracking-wider text-[var(--ink-muted)] mb-1">
                   Skills
                 </h3>
                 <div className="text-[11px] text-[var(--ink-muted)]">
                   {doc.skills.map((s) => s.name).join(', ')}
                 </div>
+              </div>
+            )}
+
+            {(doc.activities ?? []).filter((a) => a.visibility !== 'hidden').length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-[10px] font-mono-data uppercase tracking-wider text-[var(--ink-muted)]">
+                  Leadership &amp; Activities
+                </h3>
+                {(doc.activities ?? [])
+                  .filter((a) => a.visibility !== 'hidden')
+                  .slice(0, 4)
+                  .map((act) => (
+                    <div key={act.id} className="text-xs">
+                      <span className="font-semibold">{act.title}</span>
+                      {act.organization ? ` · ${act.organization}` : ''}
+                    </div>
+                  ))}
               </div>
             )}
           </aside>

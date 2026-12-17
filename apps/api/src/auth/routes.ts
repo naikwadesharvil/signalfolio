@@ -11,6 +11,7 @@ import type { DatabaseContext } from '../db/client.js';
 import {
   auditLog,
   authTokens,
+  careerProfileRevisions,
   careerProfiles,
   portfolios,
   profiles,
@@ -22,6 +23,7 @@ import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from './
 import { SESSION_COOKIE_NAME, requireAuth, type AppEnv } from './middleware.js';
 import { SimpleRateLimiter } from './rate-limit.js';
 import { getFeatureSwitches, isDemoLoginEnabled } from '../lib/system-settings.js';
+import { disconnectUserStreams } from '../realtime/routes.js';
 
 const RegisterSchema = z.object({
   email: z.string().email().max(200),
@@ -185,6 +187,13 @@ export function createAuthRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
       .limit(1);
 
     if (careerProfile) {
+      await dbCtx.db.insert(careerProfileRevisions).values({
+        careerProfileId: careerProfile.id,
+        userId: createdUser.id,
+        revision: 1,
+        doc: initialProfile,
+        source: 'initial',
+      });
       await dbCtx.db.insert(portfolios).values({
         userId: createdUser.id,
         careerProfileId: careerProfile.id,
@@ -547,9 +556,13 @@ export function createAuthRoutes(dbCtx: DatabaseContext): Hono<AppEnv> {
   });
 
   router.post('/logout', async (c) => {
+    const currentUser = c.get('user');
     const rawToken = getCookie(c, SESSION_COOKIE_NAME);
     if (rawToken) {
       await dbCtx.db.delete(sessions).where(eq(sessions.tokenHash, hashToken(rawToken)));
+    }
+    if (currentUser?.id) {
+      disconnectUserStreams(currentUser.id);
     }
     deleteCookie(c, SESSION_COOKIE_NAME, { path: '/' });
     return c.json({ ok: true });

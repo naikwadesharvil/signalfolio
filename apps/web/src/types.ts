@@ -61,6 +61,7 @@ export interface CareerProfileRow {
   userId: string;
   doc: CareerProfileDoc;
   schemaVersion: string;
+  revision?: number;
   reviewedAt: string | null;
   updatedAt: string;
 }

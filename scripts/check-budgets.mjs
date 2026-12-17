@@ -19,10 +19,13 @@ async function main() {
   const results = [];
   let failed = false;
 
-  // 1. Check initial entry JS bundle (< 200 KB gzipped) & CSS
-  const webDistAssets = path.join(root, 'apps/web/dist/assets');
+  // 1. Check initial entry JS bundle (< 200 KB gzipped) loaded directly by dist/index.html
+  const webDistDir = path.join(root, 'apps/web/dist');
+  const webDistAssets = path.join(webDistDir, 'assets');
+  const indexHtml = await fs.readFile(path.join(webDistDir, 'index.html'), 'utf-8');
+  const scriptMatch = indexHtml.match(/<script[^>]+src="\/assets\/([^"]+\.js)"/i);
   const assetFiles = await fs.readdir(webDistAssets);
-  const entryJsName = assetFiles.find((f) => /^index-.*\.js$/.test(f));
+  const entryJsName = scriptMatch?.[1] ?? assetFiles.find((f) => /^index-.*\.js$/.test(f));
   if (!entryJsName) throw new Error('Missing built apps/web/dist/assets/index-*.js (run pnpm build first)');
 
   const entryBuf = await fs.readFile(path.join(webDistAssets, entryJsName));

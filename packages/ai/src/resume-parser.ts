@@ -3,12 +3,14 @@ import {
   CareerProfileDocSchema,
   SCHEMA_VERSION,
   makeProvenance,
+  type ActivityItem,
   type CareerProfileDoc,
   type ExperienceItem,
   type ProjectItem,
   type SkillItem,
   type TemplateKey,
 } from '@signalfolio/schema';
+import { classifyActivityType } from './activities.js';
 import { verifyClaimGrounding } from './assist.js';
 import { getActiveProviderStatus, type AiProvider, type AiUsage } from './provider.js';
 
@@ -39,6 +41,7 @@ type SectionKey =
   | 'projects'
   | 'education'
   | 'skills'
+  | 'activities'
   | 'awards';
 
 const SECTION_PATTERNS: Array<{ key: SectionKey; pattern: RegExp }> = [
@@ -53,6 +56,11 @@ const SECTION_PATTERNS: Array<{ key: SectionKey; pattern: RegExp }> = [
   },
   { key: 'education', pattern: /^(education|academic|training|coursework)\b/i },
   { key: 'skills', pattern: /^(skills|tools\s*&\s*skills|core skills|technical skills|tools|technologies)\b/i },
+  {
+    key: 'activities',
+    pattern:
+      /^(extracurriculars?|co-?curriculars?|activities|achievements?|positions\s+of\s+responsibility|leadership(?:\s+&\s+(?:activities|service|involvement))?|volunteering|community(?:\s+service)?|workshops?|talks(?:\s+&\s+events)?|mentoring|scholarships?|sports(?:\s+&\s+arts)?|publications?|research(?:\s+&\s+publications)?|campus\s+involvement|competitions?(?:\s+&\s+open\s+source)?|hackathons?|certifications?\s*&\s*(?:workshops|awards))\b/i,
+  },
   { key: 'awards', pattern: /^(awards|honors|certifications|recognitions)\b/i },
 ];
 
@@ -232,6 +240,7 @@ export function parseResumeText(rawText: string, sourceRef = 'resume-upload'): P
     projects: [],
     education: [],
     skills: [],
+    activities: [],
     awards: [],
   };
 
@@ -307,6 +316,16 @@ export function parseResumeText(rawText: string, sourceRef = 'resume-upload'): P
 
     // Skip non-schema auxiliary sidebar subsections like LANGUAGES so they don't pollute skills
     if (/^(languages|interests|hobbies)\b$/i.test(trimmed)) {
+      continue;
+    }
+
+    if (
+      /^(certifications|hackathons?|volunteering|workshops?|clubs?|leadership|scholarships?|awards)\s*[:—-]/i.test(
+        trimmed,
+      ) &&
+      currentSection === 'activities'
+    ) {
+      buckets.activities.push(trimmed);
       continue;
     }
 
@@ -749,19 +768,99 @@ export function parseResumeText(rawText: string, sourceRef = 'resume-upload'): P
     });
   }
 
-  // Parse Awards
+  // Parse Awards + Activities / Extracurriculars / Certifications
   const awards: CareerProfileDoc['awards'] = [];
+  const activities: ActivityItem[] = [];
+
   for (const line of buckets.awards) {
     if (!line) continue;
     const dateMatch = line.match(/\b(19|20)\d{2}\b/);
     const clean = stripBullet(line).replace(/\(\s*(19|20)\d{2}\s*\)/, '').trim();
     const parts = clean.split(/,\s*/);
+    const title = parts[0] ?? clean;
+    const issuer = parts[1] ?? '';
     awards.push({
       id: `award-${awards.length + 1}`,
-      title: parts[0] ?? clean,
-      issuer: parts[1] ?? '',
+      title,
+      issuer,
       date: dateMatch?.[0],
       provenance: makeProvenance('imported', { ref: sourceRef, span: line, confidence: 0.88 }),
+    });
+    const actType = classifyActivityType(line, 'awards certifications');
+    if (actType === 'certification' || actType === 'hackathon' || actType === 'scholarship_award') {
+      activities.push({
+        id: `act-${activities.length + 1}`,
+        type: actType,
+        title,
+        organization: issuer,
+        role: '',
+        startDate: dateMatch?.[0],
+        description: parts.slice(2).join(', '),
+        skills: [],
+        relatedProjectIds: [],
+        evidenceIds: [],
+        visibility: 'public',
+        order: activities.length,
+        provenance: makeProvenance('imported', { ref: sourceRef, span: line, confidence: 0.88 }),
+      });
+    }
+  }
+
+  let currentActivity: ActivityItem | null = null;
+  for (const line of buckets.activities) {
+    if (!line) {
+      currentActivity = null;
+      continue;
+    }
+    const cleanLine = stripBullet(line);
+    if (isBulletLine(line) && currentActivity && !DATE_RANGE_REGEX.test(cleanLine) && !cleanLine.includes(' — ')) {
+      currentActivity.description = currentActivity.description
+        ? `${currentActivity.description} ${cleanLine}`.trim()
+        : cleanLine;
+      if (/\d+(?:%|\+|x|\s+participants|\s+teams|\s+attendees|\s+students|\s+stars|\b)/i.test(cleanLine) && !currentActivity.impact) {
+        currentActivity.impact = cleanLine;
+      }
+      continue;
+    }
+
+    const rangeMatch = cleanLine.match(DATE_RANGE_REGEX);
+    const singleDateMatch = cleanLine.match(SINGLE_DATE_REGEX);
+    const startDate = rangeMatch?.[1]?.trim() ?? singleDateMatch?.[0] ?? undefined;
+    const endDateRaw = rangeMatch?.[2]?.trim();
+    const endDate = endDateRaw && !/present|current/i.test(endDateRaw) ? endDateRaw : undefined;
+    const withoutDates = cleanLine
+      .replace(DATE_RANGE_REGEX, '')
+      .replace(/\(\s*\)/g, '')
+      .trim();
+
+    const segments = withoutDates.split(/\s*[—–|@]\s*|\s*,\s*/).map((s) => s.trim()).filter(Boolean);
+    const title = segments[0] ?? withoutDates;
+    const organization = segments[1] ?? '';
+    const role = segments[2] ?? '';
+
+    const item: ActivityItem = {
+      id: `act-${activities.length + 1}`,
+      type: classifyActivityType(cleanLine),
+      title: title.slice(0, 150),
+      organization: organization.slice(0, 130),
+      role: role.slice(0, 110),
+      startDate,
+      endDate,
+      description: segments.slice(3).join(' · '),
+      skills: [],
+      relatedProjectIds: [],
+      evidenceIds: [],
+      visibility: 'public',
+      order: activities.length,
+      provenance: makeProvenance('imported', { ref: sourceRef, span: line, confidence: 0.89 }),
+    };
+    activities.push(item);
+    currentActivity = item;
+    fields.push({
+      field: `activities[${activities.length - 1}]`,
+      valuePreview: item.title,
+      span: line,
+      confidence: 0.89,
     });
   }
 
@@ -826,6 +925,18 @@ export function parseResumeText(rawText: string, sourceRef = 'resume-upload'): P
     projects,
     skills,
     awards,
+    activities: activities.map((act) => ({
+      ...act,
+      skills: skills
+        .filter((sk) =>
+          `${act.title} ${act.organization} ${act.role} ${act.description} ${act.impact ?? ''}`
+            .toLowerCase()
+            .includes(sk.name.toLowerCase()),
+        )
+        .map((sk) => sk.name)
+        .slice(0, 6),
+    })),
+    evidence: [],
     journal: [],
   });
 

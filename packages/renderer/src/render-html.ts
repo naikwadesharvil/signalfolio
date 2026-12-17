@@ -1,4 +1,11 @@
-import type { CareerProfileDoc, DeliveryMode, PalettePreset, PortfolioDoc } from '@signalfolio/schema';
+import {
+  ACTIVITY_TYPE_LABELS,
+  EVIDENCE_TRUST_LABELS,
+  type CareerProfileDoc,
+  type DeliveryMode,
+  type PalettePreset,
+  type PortfolioDoc,
+} from '@signalfolio/schema';
 import { escapeHtml, safeJsonForScript, sanitizeUrl } from './security.js';
 import { buildJsonLd } from './seo.js';
 import { renderCinematicHtml } from './render-cinematic.js';
@@ -12,12 +19,17 @@ export interface RenderPortfolioOptions {
   sceneScriptUrl?: string;
   cinematicScriptUrl?: string;
   gameScriptUrl?: string;
+  worldScriptUrl?: string;
+  liveScriptUrl?: string;
+  livePortfolioId?: string;
+  liveSubdomain?: string;
   fontBaseUrl?: string;
   analyticsEndpoint?: string;
   shareToken?: string;
   tailoredLabel?: string;
   sectionOrderOverride?: string[];
   highlightedProjectIds?: string[];
+  highlightedActivityIds?: string[];
   reportEndpoint?: string;
   reportSubdomain?: string;
 }
@@ -60,6 +72,21 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
   const isImmersive = activeMode === 'immersive';
   const otherMode: DeliveryMode = isImmersive ? 'recruiter' : 'immersive';
   const toggleHref = `?mode=${otherMode}${opts.shareToken ? `&token=${encodeURIComponent(opts.shareToken)}` : ''}`;
+
+  const baseActivities = (profile.activities ?? [])
+    .filter((a) => (isImmersive ? a.visibility === 'public' : a.visibility !== 'hidden'))
+    .sort((a, b) => a.order - b.order);
+
+  const orderedActivities = opts.highlightedActivityIds?.length
+    ? [
+        ...opts.highlightedActivityIds
+          .map((id) => baseActivities.find((a) => a.id === id))
+          .filter((a): a is NonNullable<typeof a> => Boolean(a)),
+        ...baseActivities.filter((a) => !opts.highlightedActivityIds?.includes(a.id)),
+      ]
+    : baseActivities;
+
+  const evidenceMap = new Map((profile.evidence ?? []).map((ev) => [ev.id, ev]));
 
   const renderSection = (kind: string, title: string, customIntro?: string): string => {
     const heading = escapeHtml(title);
@@ -190,6 +217,52 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
               )
               .join('')}
           </ul>
+        </section>`;
+
+      case 'activities':
+        if (orderedActivities.length === 0) return '';
+        return `<section id="activities" aria-labelledby="h-activities">
+          <h2 id="h-activities">${heading}</h2>
+          ${intro}
+          <div class="timeline">
+            ${orderedActivities
+              .map((act) => {
+                const evItems = act.evidenceIds
+                  .map((eid) => evidenceMap.get(eid))
+                  .filter((ev): ev is NonNullable<typeof ev> => Boolean(ev));
+                const highestEv = evItems.sort((a, b) => b.trustLevel - a.trustLevel)[0];
+                const trustLabel = highestEv
+                  ? highestEv.trustLevel === 4 && highestEv.endorsement
+                    ? `Endorsed by ${highestEv.endorsement.endorserName} (identity not verified)`
+                    : EVIDENCE_TRUST_LABELS[highestEv.trustLevel]
+                  : EVIDENCE_TRUST_LABELS[0];
+                const dates = [act.startDate, act.endDate].filter(Boolean).join(' – ');
+                return `<article class="exp-item" id="item-${escapeHtml(act.id)}">
+                  <div class="exp-head">
+                    <div>
+                      <h3>${escapeHtml(act.title)}${act.role ? ` · ${escapeHtml(act.role)}` : ''}</h3>
+                      <div class="company">${escapeHtml(ACTIVITY_TYPE_LABELS[act.type])}${act.organization ? ` · ${escapeHtml(act.organization)}` : ''} · <span title="Evidence trust indicator">${escapeHtml(trustLabel)}</span></div>
+                    </div>
+                    ${dates ? `<span class="dates">${escapeHtml(dates)}</span>` : ''}
+                  </div>
+                  ${act.description ? `<p class="desc">${escapeHtml(act.description)}</p>` : ''}
+                  ${act.impact ? `<p class="outcome"><strong>Impact:</strong> ${escapeHtml(act.impact)}</p>` : ''}
+                  ${
+                    evItems.length > 0
+                      ? `<div class="links">${evItems
+                          .map((ev) => {
+                            const safeEvUrl = sanitizeUrl(ev.url);
+                            return safeEvUrl
+                              ? `<a href="${escapeHtml(safeEvUrl)}" rel="noopener noreferrer">${escapeHtml(ev.title)} ↗</a>`
+                              : `<span>${escapeHtml(ev.title)}</span>`;
+                          })
+                          .join('')}</div>`
+                      : ''
+                  }
+                </article>`;
+              })
+              .join('')}
+          </div>
         </section>`;
 
       case 'contact': {
@@ -650,6 +723,17 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
             } catch (e) {}
           })();
         </script>`
+      : ''
+  }
+  ${
+    opts.liveScriptUrl && opts.liveSubdomain && opts.livePortfolioId
+      ? `<script id="sf-live-config" type="application/json">${safeJsonForScript({
+          subdomain: opts.liveSubdomain,
+          portfolioId: opts.livePortfolioId,
+          analyticsEndpoint: opts.analyticsEndpoint,
+          showBadge: Boolean(portfolio.showLiveViewersBadge),
+        })}</script>
+  <script type="module" src="${escapeHtml(opts.liveScriptUrl)}" defer></script>`
       : ''
   }
 </body>

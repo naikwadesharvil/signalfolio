@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { ResumeDropZone, type DropZoneError } from '../components/ResumeDropZone.js';
 import { PortraitUploadPanel } from '../components/PortraitUploadPanel.js';
+import { ProfileMergeDiffModal } from '../components/ProfileMergeDiffModal.js';
+import { useChannel } from '../lib/realtime.js';
 
 interface ParsedFieldConfidence {
   field: string;
@@ -61,6 +63,7 @@ const STAGE_STEPS: Array<{ id: WizardStage; label: string; detail: string }> = [
 ];
 
 interface ImportPageProps {
+  userId?: string;
   pendingFile?: File | null;
   pendingText?: string | null;
   onConsumedPending?: () => void;
@@ -99,6 +102,7 @@ function writeCheckpoint(cp: WizardCheckpoint | null) {
 }
 
 export function ImportPage({
+  userId,
   pendingFile = null,
   pendingText = null,
   onConsumedPending,
@@ -116,6 +120,7 @@ export function ImportPage({
   const [draftDoc, setDraftDoc] = useState<CareerProfileDoc | null>(null);
   const [activeSpan, setActiveSpan] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [mergeDiffOpen, setMergeDiffOpen] = useState(false);
   const [lastScannedFile, setLastScannedFile] = useState<File | null>(null);
   const [newSkillText, setNewSkillText] = useState('');
 
@@ -140,77 +145,110 @@ export function ImportPage({
     }
   }, []);
 
+  const pollOnceForDoc = useCallback(
+    async (docId: string, filename: string) => {
+      try {
+        const res = await fetch(`/api/import/${docId}/status`, { credentials: 'include' });
+        if (!res.ok) {
+          stopPolling();
+          return;
+        }
+        const json = (await res.json()) as {
+          documentId: string;
+          filename: string;
+          stage: WizardStage | 'failed' | 'cancelled' | 'completed';
+          progressPct: number;
+          error?: string | null;
+          parseResult?: ParseResultPayload | null;
+        };
+
+        setProgressPct(json.progressPct);
+        if (json.stage === 'review' && json.parseResult) {
+          stopPolling();
+          setDocumentId(docId);
+          setParseResult(json.parseResult);
+          const saved = readCheckpoint();
+          const restoredDraft =
+            saved?.documentId === docId && saved.draftDoc ? saved.draftDoc : json.parseResult.doc;
+          setDraftDoc(restoredDraft);
+          setActiveSpan(json.parseResult.fields[0]?.span ?? null);
+          setStage('review');
+          writeCheckpoint({ documentId: docId, filename, draftDoc: restoredDraft });
+        } else if (json.stage === 'scanned') {
+          stopPolling();
+          setStage('scanned');
+          setError({
+            message:
+              json.error ??
+              'This PDF appears image-only with no selectable text layer.',
+            nextStep: 'Run offline local OCR, paste text manually, or fill out your Career Profile.',
+          });
+        } else if (json.stage === 'failed') {
+          stopPolling();
+          setStage('idle');
+          writeCheckpoint(null);
+          setError({
+            message: json.error ?? 'Failed to parse uploaded document.',
+            nextStep: 'Verify the file is uncorrupted and unlocked, or paste resume text.',
+          });
+        } else if (json.stage === 'cancelled') {
+          stopPolling();
+          setStage('idle');
+          writeCheckpoint(null);
+        } else if (
+          json.stage === 'reading' ||
+          json.stage === 'understanding' ||
+          json.stage === 'checking' ||
+          json.stage === 'uploading'
+        ) {
+          setStage(json.stage);
+        }
+      } catch {
+        // Transient hiccup; keep backup fallback running cleanly
+      }
+    },
+    [stopPolling],
+  );
+
+  const sseRunning =
+    Boolean(userId) &&
+    (stage === 'uploading' ||
+      stage === 'reading' ||
+      stage === 'understanding' ||
+      stage === 'checking');
+
+  const { status: streamStatus } = useChannel(
+    userId ? [`user:${userId}`] : [],
+    (env) => {
+      if (env.type !== 'parse.progress' || !documentId) return;
+      if (env.data['documentId'] !== documentId) return;
+      const pct = Number(env.data['progressPct'] ?? 0);
+      const nextStage = String(env.data['stage'] ?? '');
+      setProgressPct(pct);
+      if (
+        nextStage === 'reading' ||
+        nextStage === 'understanding' ||
+        nextStage === 'checking'
+      ) {
+        setStage(nextStage);
+      } else if (nextStage === 'review' || nextStage === 'scanned' || nextStage === 'failed') {
+        void pollOnceForDoc(documentId, activeFilename || 'resume');
+      }
+    },
+    sseRunning,
+  );
+
   const pollJobStatus = useCallback(
     (docId: string, filename: string) => {
       stopPolling();
-      const pollOnce = async () => {
-        try {
-          const res = await fetch(`/api/import/${docId}/status`, { credentials: 'include' });
-          if (!res.ok) {
-            stopPolling();
-            return;
-          }
-          const json = (await res.json()) as {
-            documentId: string;
-            filename: string;
-            stage: WizardStage | 'failed' | 'cancelled' | 'completed';
-            progressPct: number;
-            error?: string | null;
-            parseResult?: ParseResultPayload | null;
-          };
-
-          setProgressPct(json.progressPct);
-          if (json.stage === 'review' && json.parseResult) {
-            stopPolling();
-            setDocumentId(docId);
-            setParseResult(json.parseResult);
-            const saved = readCheckpoint();
-            const restoredDraft =
-              saved?.documentId === docId && saved.draftDoc ? saved.draftDoc : json.parseResult.doc;
-            setDraftDoc(restoredDraft);
-            setActiveSpan(json.parseResult.fields[0]?.span ?? null);
-            setStage('review');
-            writeCheckpoint({ documentId: docId, filename, draftDoc: restoredDraft });
-          } else if (json.stage === 'scanned') {
-            stopPolling();
-            setStage('scanned');
-            setError({
-              message:
-                json.error ??
-                'This PDF appears image-only with no selectable text layer.',
-              nextStep: 'Run offline local OCR, paste text manually, or fill out your Career Profile.',
-            });
-          } else if (json.stage === 'failed') {
-            stopPolling();
-            setStage('idle');
-            writeCheckpoint(null);
-            setError({
-              message: json.error ?? 'Failed to parse uploaded document.',
-              nextStep: 'Verify the file is uncorrupted and unlocked, or paste resume text.',
-            });
-          } else if (json.stage === 'cancelled') {
-            stopPolling();
-            setStage('idle');
-            writeCheckpoint(null);
-          } else if (
-            json.stage === 'reading' ||
-            json.stage === 'understanding' ||
-            json.stage === 'checking' ||
-            json.stage === 'uploading'
-          ) {
-            setStage(json.stage);
-          }
-        } catch {
-          // Transient poll hiccup; keep polling cleanly
-        }
-      };
-
-      void pollOnce();
+      void pollOnceForDoc(docId, filename);
+      // SSE drives instant updates; keep a relaxed 2200ms safety check if SSE is unavailable
       pollTimerRef.current = window.setInterval(() => {
-        void pollOnce();
-      }, 300);
+        if (streamStatus === 'live') return;
+        void pollOnceForDoc(docId, filename);
+      }, 2200);
     },
-    [stopPolling],
+    [pollOnceForDoc, stopPolling, streamStatus],
   );
 
   // Recover active import job or unsaved review draft across page reloads / tab close
@@ -779,6 +817,13 @@ export function ImportPage({
                 className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs hover:bg-[var(--surface-2)]"
               >
                 Discard
+              </button>
+              <button
+                type="button"
+                onClick={() => setMergeDiffOpen(true)}
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-2)] text-xs hover:border-[var(--signal)]"
+              >
+                Merge with existing (Diff)
               </button>
               <button
                 type="button"
@@ -1392,6 +1437,23 @@ export function ImportPage({
             </div>
           )}
         </section>
+      )}
+
+      {documentId && draftDoc && (
+        <ProfileMergeDiffModal
+          open={mergeDiffOpen}
+          documentId={documentId}
+          incomingDoc={draftDoc}
+          onClose={() => setMergeDiffOpen(false)}
+          onMerged={() => {
+            setMergeDiffOpen(false);
+            writeCheckpoint(null);
+            setStage('idle');
+            setParseResult(null);
+            setDraftDoc(null);
+            onConfirmed();
+          }}
+        />
       )}
     </div>
   );

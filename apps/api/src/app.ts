@@ -24,6 +24,9 @@ import { createAnalyticsRoutes } from './routes/analytics.js';
 import { createBillingDomainsRoutes } from './routes/billing-domains.js';
 import { createAdminRoutes } from './routes/admin.js';
 import { createPublicReportRoutes } from './routes/public-reports.js';
+import { createEvidenceRoutes } from './routes/evidence.js';
+import { createRealtimeRoutes } from './realtime/routes.js';
+import { createReviewRoutes } from './routes/review.js';
 
 export interface AppDeps {
   dbCtx: DatabaseContext;
@@ -95,7 +98,10 @@ export function createApp({ dbCtx, storage }: AppDeps): Hono<AppEnv> {
   app.route('/api/analytics', createAnalyticsRoutes(dbCtx));
   app.route('/api/account', createAccountRoutes(dbCtx, storage));
   app.route('/api/admin', createAdminRoutes(dbCtx));
+  app.route('/api/realtime', createRealtimeRoutes(dbCtx));
   app.route('/api/public', createPublicReportRoutes(dbCtx));
+  app.route('/', createEvidenceRoutes(dbCtx, storage));
+  app.route('/', createReviewRoutes(dbCtx));
   app.route('/api', createShareLinkRoutes(dbCtx));
   app.route('/api', createTailoredViewRoutes(dbCtx));
   app.route('/api', createBillingDomainsRoutes(dbCtx));

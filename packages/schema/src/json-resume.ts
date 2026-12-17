@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  ActivityItemSchema,
   CareerProfileDocSchema,
+  EvidenceItemSchema,
   SCHEMA_VERSION,
   type CareerProfileDoc,
 } from './career-profile.js';
@@ -93,6 +95,32 @@ export const JsonResumeSchema = z.object({
       }),
     )
     .optional(),
+  volunteer: z
+    .array(
+      z.object({
+        organization: z.string(),
+        position: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        summary: z.string().optional(),
+      }),
+    )
+    .optional(),
+  certificates: z
+    .array(
+      z.object({
+        name: z.string(),
+        issuer: z.string().optional(),
+        date: z.string().optional(),
+      }),
+    )
+    .optional(),
+  x_signalfolio: z
+    .object({
+      activities: z.array(ActivityItemSchema).optional(),
+      evidence: z.array(EvidenceItemSchema).optional(),
+    })
+    .optional(),
 });
 
 export type JsonResume = z.infer<typeof JsonResumeSchema>;
@@ -153,6 +181,29 @@ export function toJsonResume(profile: CareerProfileDoc): JsonResume {
       awarder: award.issuer || undefined,
       summary: award.summary,
     })),
+    volunteer: profile.activities
+      .filter((a) => a.type === 'volunteering' || a.type === 'club_leadership' || a.type === 'mentoring')
+      .map((a) => ({
+        organization: a.organization || a.title,
+        position: a.role || a.title,
+        startDate: a.startDate,
+        endDate: a.endDate,
+        summary: a.description || a.impact || undefined,
+      })),
+    certificates: profile.activities
+      .filter((a) => a.type === 'certification' || a.type === 'workshop')
+      .map((a) => ({
+        name: a.title,
+        issuer: a.organization || undefined,
+        date: a.endDate || a.startDate,
+      })),
+    x_signalfolio:
+      profile.activities.length > 0 || profile.evidence.length > 0
+        ? {
+            activities: profile.activities,
+            evidence: profile.evidence,
+          }
+        : undefined,
   });
 }
 
@@ -252,6 +303,42 @@ export function fromJsonResume(input: unknown): CareerProfileDoc {
       summary: a.summary,
       provenance: prov,
     })),
+    activities: jr.x_signalfolio?.activities
+      ? jr.x_signalfolio.activities
+      : [
+          ...(jr.volunteer ?? []).map((v, idx) => ({
+            id: `act-vol-${idx + 1}`,
+            type: 'volunteering' as const,
+            title: v.position ? `${v.position} — ${v.organization}` : v.organization,
+            organization: v.organization,
+            role: v.position ?? '',
+            startDate: v.startDate,
+            endDate: v.endDate,
+            description: v.summary ?? '',
+            skills: [],
+            relatedProjectIds: [],
+            evidenceIds: [],
+            visibility: 'public' as const,
+            order: idx,
+            provenance: prov,
+          })),
+          ...(jr.certificates ?? []).map((c, idx) => ({
+            id: `act-cert-${idx + 1}`,
+            type: 'certification' as const,
+            title: c.name,
+            organization: c.issuer ?? '',
+            role: '',
+            endDate: c.date,
+            description: '',
+            skills: [],
+            relatedProjectIds: [],
+            evidenceIds: [],
+            visibility: 'public' as const,
+            order: (jr.volunteer?.length ?? 0) + idx,
+            provenance: prov,
+          })),
+        ],
+    evidence: jr.x_signalfolio?.evidence ?? [],
     journal: [],
   });
 }

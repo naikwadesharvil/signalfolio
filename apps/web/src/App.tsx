@@ -9,6 +9,7 @@ import {
 } from '@signalfolio/ui';
 import { AppShell } from './components/AppShell.js';
 import { AuthModal, type AuthModalMode } from './components/AuthModal.js';
+import { useChannel } from './lib/realtime.js';
 import { NotFound404Page } from './components/NotFound404Page.js';
 import { SuspendedScreen } from './components/SuspendedScreen.js';
 import { LandingPage } from './pages/LandingPage.js';
@@ -31,6 +32,12 @@ const LazyTemplatesPage = lazy(() =>
 );
 const LazyAdminPage = lazy(() =>
   import('./pages/AdminPage.js').then((m) => ({ default: m.AdminPage })),
+);
+const LazyEndorsePage = lazy(() =>
+  import('./pages/EndorsePage.js').then((m) => ({ default: m.EndorsePage })),
+);
+const LazyReviewPage = lazy(() =>
+  import('./pages/ReviewPage.js').then((m) => ({ default: m.ReviewPage })),
 );
 
 interface MePayload {
@@ -319,6 +326,32 @@ function WorkspaceApp() {
     }
   }, [me?.user, pathname, pendingResumeFile, pendingResumeText]);
 
+  useChannel(
+    me?.user?.id ? [`user:${me.user.id}`] : [],
+    (env) => {
+      if (env.type !== 'analytics.tick') return;
+      const openedLabel = env.data['shareLinkOpened'];
+      if (typeof openedLabel === 'string' && openedLabel.length > 0) {
+        const portTitle = String(env.data['portfolioTitle'] ?? 'Portfolio');
+        pushToast({
+          title: `Share link opened: ${openedLabel}`,
+          description: `${portTitle} (${String(env.data['deviceClass'] ?? 'desktop')})`,
+          tone: 'info',
+        });
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            new Notification(`SignalFolio: ${openedLabel} opened`, {
+              body: `${portTitle} viewed on ${String(env.data['deviceClass'] ?? 'desktop')}`,
+            });
+          } catch {
+            // ignore notification errors
+          }
+        }
+      }
+    },
+    Boolean(me?.user?.id),
+  );
+
   if (authLoading) {
     return (
       <div
@@ -331,6 +364,24 @@ function WorkspaceApp() {
   }
 
   const isAdminPath = pathname.startsWith('/admin');
+
+  if (pathname.startsWith('/endorse/')) {
+    const endorseToken = pathname.slice('/endorse/'.length).split('/')[0] ?? '';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050506]" />}>
+        <LazyEndorsePage token={endorseToken} />
+      </Suspense>
+    );
+  }
+
+  if (pathname.startsWith('/review/')) {
+    const reviewToken = pathname.slice('/review/'.length).split('/')[0] ?? '';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#050506]" />}>
+        <LazyReviewPage token={reviewToken} />
+      </Suspense>
+    );
+  }
 
   if (isAdminPath && me?.user?.role !== 'admin') {
     return <NotFound404Page onGoHome={() => navigateTo('overview')} />;
@@ -422,7 +473,9 @@ function WorkspaceApp() {
               >
                 <LazyEditorPage
                   portfolioId={editingPortfolioId}
+                  userId={me.user.id}
                   careerProfile={overview?.careerProfile?.doc ?? null}
+                  careerProfileRevision={overview?.careerProfile?.revision}
                   onBack={() => setEditingPortfolioId(null)}
                   onUpdated={loadOverview}
                 />
@@ -459,10 +512,11 @@ function WorkspaceApp() {
                   />
                 )}
                 {activeNav === 'career-profile' && (
-                  <CareerProfilePage onProfileSaved={loadOverview} />
+                  <CareerProfilePage userId={me.user.id} onProfileSaved={loadOverview} />
                 )}
                 {activeNav === 'import' && (
                   <ImportPage
+                    userId={me.user.id}
                     pendingFile={pendingResumeFile}
                     pendingText={pendingResumeText}
                     onConsumedPending={() => {
@@ -498,7 +552,7 @@ function WorkspaceApp() {
                 {activeNav === 'ai-studio' && (
                   <AiStudioPage overview={overview} onProfileSaved={loadOverview} />
                 )}
-                {activeNav === 'analytics' && <AnalyticsPage />}
+                {activeNav === 'analytics' && <AnalyticsPage userId={me.user.id} />}
                 {activeNav === 'admin' && me.user.role === 'admin' && (
                   <Suspense
                     fallback={

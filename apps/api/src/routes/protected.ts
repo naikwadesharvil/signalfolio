@@ -16,6 +16,9 @@ import {
 import { CINEMATIC_FONT_FILES, renderOgSvg, renderPortfolioHtml } from '@signalfolio/renderer';
 import {
   applyHealthFix,
+  buildProfileGrowthTimeline,
+  DEFAULT_ROLE_TAXONOMY,
+  evaluateCareerIntelligence,
   evaluatePortfolioHealth,
   extractClaimsFromProfile,
   type HealthCheckResult,
@@ -38,6 +41,7 @@ import {
 import type { StorageAdapter } from '../storage/adapter.js';
 import { requireAuth, type AppEnv } from '../auth/middleware.js';
 import { getFeatureSwitches } from '../lib/system-settings.js';
+import { realtimeBus } from '../realtime/bus.js';
 
 const CreatePortfolioSchema = z.object({
   title: z.string().min(1).max(120),
@@ -228,21 +232,122 @@ export function createProtectedRoutes(
       return c.json({ error: 'not_found' }, 404);
     }
 
+    const rawIfMatch = c.req.header('if-match')?.replace(/["']/g, '').trim();
+    const expectedRev =
+      rawIfMatch && /^\d+$/.test(rawIfMatch)
+        ? Number.parseInt(rawIfMatch, 10)
+        : typeof body?.baseRevision === 'number'
+          ? body.baseRevision
+          : undefined;
+
+    let docToSave = parsed.data;
+    let merged = false;
+
+    if (expectedRev !== undefined && expectedRev !== row.revision) {
+      const exactRevRows = await dbCtx.db
+        .select({ doc: careerProfileRevisions.doc })
+        .from(careerProfileRevisions)
+        .where(
+          and(
+            eq(careerProfileRevisions.careerProfileId, row.id),
+            eq(careerProfileRevisions.userId, user.id),
+            eq(careerProfileRevisions.revision, expectedRev),
+          ),
+        )
+        .limit(1);
+
+      const baseDoc = exactRevRows[0]?.doc;
+      if (!baseDoc) {
+        return c.json(
+          {
+            error: 'revision_conflict',
+            message: 'Your Career Profile was updated on another device or tab.',
+            serverRevision: row.revision,
+            serverProfile: row.doc,
+            conflictingSections: ['profile'],
+          },
+          409,
+        );
+      }
+
+      const sectionKeys = [
+        'basics',
+        'experience',
+        'education',
+        'projects',
+        'skills',
+        'awards',
+        'activities',
+        'evidence',
+        'journal',
+      ] as const;
+
+      const serverChanged = new Set<string>(
+        sectionKeys.filter((k) => JSON.stringify(row.doc[k]) !== JSON.stringify(baseDoc[k])),
+      );
+      const explicitChanged = Array.isArray(body?.changedSections)
+        ? (body.changedSections as string[]).filter((s) =>
+            (sectionKeys as readonly string[]).includes(s),
+          )
+        : null;
+      const clientChanged =
+        explicitChanged ??
+        sectionKeys.filter((k) => JSON.stringify(parsed.data[k]) !== JSON.stringify(baseDoc[k]));
+
+      const conflicts = clientChanged.filter(
+        (k) =>
+          serverChanged.has(k) &&
+          JSON.stringify(parsed.data[k as keyof CareerProfileDoc]) !==
+            JSON.stringify(row.doc[k as keyof CareerProfileDoc]),
+      );
+
+      if (conflicts.length > 0 || clientChanged.length === 0) {
+        return c.json(
+          {
+            error: 'revision_conflict',
+            message: 'Your Career Profile was updated on another device or tab.',
+            serverRevision: row.revision,
+            serverProfile: row.doc,
+            conflictingSections: conflicts.length > 0 ? conflicts : ['profile'],
+          },
+          409,
+        );
+      }
+
+      // Disjoint field changes: cleanly merge client sections onto current server doc
+      const mergedDoc: Record<string, unknown> = { ...row.doc };
+      for (const k of clientChanged) {
+        mergedDoc[k] = parsed.data[k as keyof CareerProfileDoc];
+      }
+      docToSave = CareerProfileDocSchema.parse(mergedDoc);
+      merged = true;
+    }
+
+    const nextRevision = (row.revision ?? 1) + 1;
     const [updated] = await dbCtx.db
       .update(careerProfiles)
       .set({
-        doc: parsed.data,
+        doc: docToSave,
+        revision: nextRevision,
         reviewedAt: new Date(),
         updatedAt: new Date(),
       })
       .where(and(eq(careerProfiles.id, row.id), eq(careerProfiles.userId, user.id)))
       .returning();
 
+    const editSource = typeof body?.source === 'string' ? body.source : 'edit';
     await dbCtx.db.insert(careerProfileRevisions).values({
       careerProfileId: row.id,
       userId: user.id,
-      doc: parsed.data,
-      source: typeof body?.source === 'string' ? body.source : 'edit',
+      revision: nextRevision,
+      doc: docToSave,
+      source: editSource,
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRevision,
+      source: editSource,
+      merged,
     });
 
     const revisions = await dbCtx.db
@@ -261,7 +366,7 @@ export function createProtectedRoutes(
       .orderBy(desc(careerProfileRevisions.createdAt))
       .limit(20);
 
-    return c.json({ careerProfile: updated, revisions });
+    return c.json({ careerProfile: updated, revisions, merged });
   });
 
   router.post('/career-profile/revisions/:id/restore', async (c) => {
@@ -296,6 +401,138 @@ export function createProtectedRoutes(
     });
 
     return c.json({ careerProfile: updated });
+  });
+
+  router.get('/career-profile/intelligence', async (c) => {
+    const user = requireAuth(c);
+    const roleKey = c.req.query('role') ?? 'full-stack-engineer';
+    const customSkillsRaw = c.req.query('customSkills');
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'not_found' }, 404);
+
+    const revs = await dbCtx.db
+      .select({
+        revision: careerProfileRevisions.revision,
+        source: careerProfileRevisions.source,
+        createdAt: careerProfileRevisions.createdAt,
+        doc: careerProfileRevisions.doc,
+      })
+      .from(careerProfileRevisions)
+      .where(and(eq(careerProfileRevisions.careerProfileId, cp.id), eq(careerProfileRevisions.userId, user.id)));
+
+    const customTaxonomy = customSkillsRaw
+      ? DEFAULT_ROLE_TAXONOMY.map((r) =>
+          r.key === roleKey
+            ? {
+                ...r,
+                expectedSkills: customSkillsRaw
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .slice(0, 12),
+              }
+            : r,
+        )
+      : undefined;
+
+    const report = evaluateCareerIntelligence(cp.doc, roleKey, customTaxonomy);
+    const growth = buildProfileGrowthTimeline(revs);
+
+    return c.json({
+      roles: DEFAULT_ROLE_TAXONOMY.map((r) => ({ key: r.key, label: r.label })),
+      report,
+      growth,
+    });
+  });
+
+  router.post('/career-profile/intelligence/quick-fix', async (c) => {
+    const user = requireAuth(c);
+    const parsed = z
+      .object({
+        kind: z.enum(['link-matching-evidence', 'add-expected-skill']),
+        targetId: z.string().min(1).max(120),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error' }, 400);
+    }
+
+    const cpRows = await dbCtx.db
+      .select()
+      .from(careerProfiles)
+      .where(eq(careerProfiles.userId, user.id))
+      .limit(1);
+    const cp = cpRows[0];
+    if (!cp) return c.json({ error: 'not_found' }, 404);
+
+    const nextDoc: CareerProfileDoc = structuredClone(cp.doc);
+    let changed = false;
+
+    if (parsed.data.kind === 'link-matching-evidence') {
+      const skIdx = nextDoc.skills.findIndex((s) => s.id === parsed.data.targetId);
+      if (skIdx >= 0) {
+        const sk = nextDoc.skills[skIdx]!;
+        const low = sk.name.toLowerCase();
+        const matches = [
+          ...nextDoc.projects
+            .filter((p) => `${p.name} ${p.description} ${p.tagline}`.toLowerCase().includes(low))
+            .map((p) => p.id),
+          ...(nextDoc.activities ?? [])
+            .filter((a) => `${a.title} ${a.description}`.toLowerCase().includes(low))
+            .map((a) => a.id),
+        ];
+        if (matches.length > 0) {
+          sk.evidenceIds = [...new Set([...sk.evidenceIds, ...matches])];
+          changed = true;
+        }
+      }
+    } else if (parsed.data.kind === 'add-expected-skill') {
+      const exists = nextDoc.skills.some(
+        (s) => s.name.toLowerCase() === parsed.data.targetId.toLowerCase(),
+      );
+      if (!exists) {
+        nextDoc.skills.push({
+          id: `sk-${Date.now().toString(36)}`,
+          name: parsed.data.targetId,
+          category: 'Core',
+          level: 'proficient',
+          evidenceIds: [],
+          provenance: makeProvenance('typed', { ref: 'career-intelligence' }),
+        });
+        changed = true;
+      }
+    }
+
+    if (!changed) return c.json({ careerProfile: cp, changed: false });
+
+    const nextRev = (cp.revision ?? 1) + 1;
+    const validated = CareerProfileDocSchema.parse(nextDoc);
+    const [updated] = await dbCtx.db
+      .update(careerProfiles)
+      .set({ doc: validated, revision: nextRev, updatedAt: new Date() })
+      .where(and(eq(careerProfiles.id, cp.id), eq(careerProfiles.userId, user.id)))
+      .returning();
+
+    await dbCtx.db.insert(careerProfileRevisions).values({
+      careerProfileId: cp.id,
+      userId: user.id,
+      revision: nextRev,
+      doc: validated,
+      source: `intelligence:${parsed.data.kind}`,
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'profile.changed', {
+      revision: nextRev,
+      source: 'intelligence-fix',
+    });
+
+    return c.json({ careerProfile: updated, changed: true });
   });
 
   const JOURNAL_PROMPTS = [
@@ -597,6 +834,15 @@ export function createProtectedRoutes(
       const buf = await fs.readFile(path.join(fontsDir, fontName)).catch(() => null);
       if (buf) fontFiles[fontName] = buf;
     }
+    const worldFiles: Record<string, Buffer> = {};
+    const worldsDir = path.join(bundleDir, 'worlds');
+    const worldEntries = await fs.readdir(worldsDir).catch(() => []);
+    for (const fname of worldEntries) {
+      if (fname.endsWith('.js')) {
+        const buf = await fs.readFile(path.join(worldsDir, fname)).catch(() => null);
+        if (buf) worldFiles[fname] = buf;
+      }
+    }
 
     const zipBytes = await exportStaticSiteZipBuffer({
       profile: cp.doc,
@@ -605,6 +851,7 @@ export function createProtectedRoutes(
       sceneBundleBytes,
       cinematicBundleBytes,
       gameBundleBytes,
+      worldFiles,
       fontFiles,
     });
 
@@ -861,6 +1108,19 @@ export function createProtectedRoutes(
       action: 'portfolio.publish',
       target: port.id,
       meta: { snapshotId: snapshot!.id, version: nextVersion },
+    });
+
+    realtimeBus.publish(`user:${user.id}`, 'publish.completed', {
+      portfolioId: port.id,
+      subdomain: port.subdomain,
+      version: nextVersion,
+      snapshotId: snapshot!.id,
+    });
+    realtimeBus.publish(`public-portfolio:${port.subdomain}`, 'publish.completed', {
+      subdomain: port.subdomain,
+      version: nextVersion,
+      snapshotId: snapshot!.id,
+      publishedAt: new Date().toISOString(),
     });
 
     return c.json({ portfolio: updated, snapshot });

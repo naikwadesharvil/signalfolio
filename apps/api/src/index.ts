@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { createDatabase } from './db/client.js';
 import { ensureSeeded } from './db/seed.js';
 import { LocalStorageAdapter } from './storage/adapter.js';
+import { startEvidenceScheduler } from './lib/evidence-scheduler.js';
 import { createApp } from './app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,7 @@ async function main() {
   serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
     console.log(`SignalFolio API listening on http://localhost:${info.port}`);
   });
+  startEvidenceScheduler(dbCtx);
 }
 
 main().catch((err) => {

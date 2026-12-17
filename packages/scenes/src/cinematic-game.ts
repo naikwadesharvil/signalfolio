@@ -445,7 +445,13 @@ export function mountBreakoutGame(opts: BreakoutMountOptions): () => void {
     keys.right = false;
   };
 
-  startBtn?.addEventListener('click', startPlay);
+  const handleStartClick = () => {
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new CustomEvent('sf:game-play'));
+    }
+    startPlay();
+  };
+  startBtn?.addEventListener('click', handleStartClick);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   canvas.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -470,7 +476,7 @@ export function mountBreakoutGame(opts: BreakoutMountOptions): () => void {
     running = false;
     cancelAnimationFrame(rafId);
     io?.disconnect();
-    startBtn?.removeEventListener('click', startPlay);
+    startBtn?.removeEventListener('click', handleStartClick);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     canvas.removeEventListener('pointermove', onPointerMove);

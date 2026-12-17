@@ -261,6 +261,9 @@ export function WorldStage({
       if (id && openDrawer) {
         setDrawerOpen(true);
         onItemOpened?.(id);
+        if (typeof document !== 'undefined') {
+          document.dispatchEvent(new CustomEvent('sf:item-open', { detail: { id } }));
+        }
         if (typeof window !== 'undefined' && window.location.hash !== `#item-${id}`) {
           try {
             window.history.replaceState(null, '', `#item-${id}`);

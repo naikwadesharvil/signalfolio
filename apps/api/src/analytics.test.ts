@@ -84,6 +84,39 @@ describe('Phase B3 Privacy-Friendly Analytics', () => {
     expect(dash.referrers['github.com']).toBeGreaterThanOrEqual(1);
     expect(dash.sectionViews['projects']).toBeGreaterThanOrEqual(1);
 
+    // Phase D6: item_open, game_play, live-now presence, and public presence badge default OFF
+    await app.request(`/api/analytics/collect/${portId}`, {
+      method: 'POST',
+      headers: { 'user-agent': 'TestMobileBrowser/1.0' },
+      body: JSON.stringify({ eventType: 'item_open', itemId: 'proj-edgeframe', deviceClass: 'mobile' }),
+    });
+    await app.request(`/api/analytics/collect/${portId}`, {
+      method: 'POST',
+      headers: { 'user-agent': 'TestMobileBrowser/1.0' },
+      body: JSON.stringify({ eventType: 'game_play', deviceClass: 'mobile' }),
+    });
+
+    const liveRes = await app.request(`/api/analytics/live-now?portfolioId=${portId}`, {
+      headers: { cookie },
+    });
+    expect(liveRes.status).toBe(200);
+    const liveJson = (await liveRes.json()) as {
+      viewersNow: number;
+      recentEvents: Array<{ eventType: string; itemId: string }>;
+    };
+    expect(liveJson.viewersNow).toBeGreaterThanOrEqual(1);
+    expect(liveJson.recentEvents.some((e) => e.eventType === 'item_open' && e.itemId === 'proj-edgeframe')).toBe(true);
+    expect(liveJson.recentEvents.some((e) => e.eventType === 'game_play')).toBe(true);
+
+    const portsList = (await (await app.request('/api/portfolios', { headers: { cookie } })).json()) as {
+      portfolios: Array<{ subdomain: string }>;
+    };
+    const sub = portsList.portfolios[0]!.subdomain;
+    const presOffRes = await app.request(`/api/analytics/presence/${sub}`);
+    const presOff = (await presOffRes.json()) as { showBadge: boolean; activeViewers: number | null };
+    expect(presOff.showBadge).toBe(false);
+    expect(presOff.activeViewers).toBeNull();
+
     await dbCtx.close();
   });
 });

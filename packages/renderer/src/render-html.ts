@@ -20,6 +20,9 @@ export interface RenderPortfolioOptions {
   cinematicScriptUrl?: string;
   gameScriptUrl?: string;
   worldScriptUrl?: string;
+  liveScriptUrl?: string;
+  livePortfolioId?: string;
+  liveSubdomain?: string;
   fontBaseUrl?: string;
   analyticsEndpoint?: string;
   shareToken?: string;
@@ -720,6 +723,17 @@ export function renderPortfolioHtml(opts: RenderPortfolioOptions): string {
             } catch (e) {}
           })();
         </script>`
+      : ''
+  }
+  ${
+    opts.liveScriptUrl && opts.liveSubdomain && opts.livePortfolioId
+      ? `<script id="sf-live-config" type="application/json">${safeJsonForScript({
+          subdomain: opts.liveSubdomain,
+          portfolioId: opts.livePortfolioId,
+          analyticsEndpoint: opts.analyticsEndpoint,
+          showBadge: Boolean(portfolio.showLiveViewersBadge),
+        })}</script>
+  <script type="module" src="${escapeHtml(opts.liveScriptUrl)}" defer></script>`
       : ''
   }
 </body>

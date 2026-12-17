@@ -78,6 +78,14 @@ describe('@signalfolio/scenes (Phase A5 Constellation & Budgets)', () => {
         const wGz = zlib.gzipSync(wBytes).byteLength;
         expect(wGz, `${wf} <= 120 KB gz`).toBeLessThanOrEqual(120 * 1024);
       }
+
+      const livePath = path.resolve(__dirname, '../dist-bundle/sf-live.js');
+      const liveBytes = await fs.readFile(livePath).catch(() => null);
+      if (liveBytes) {
+        const liveGz = zlib.gzipSync(liveBytes).byteLength;
+        console.log(`sf-live.js gzipped size: ${liveGz} B`);
+        expect(liveGz, 'sf-live.js <= 2 KB gz').toBeLessThanOrEqual(2048);
+      }
     } catch {
       // Bundle is checked right after `pnpm build` in CI; skip only if not built yet
     }

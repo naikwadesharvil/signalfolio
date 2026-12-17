@@ -149,6 +149,9 @@ export function createPublicPortfolioRoutes(
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
       worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
+      liveScriptUrl: '/sf-scene/sf-live.js',
+      livePortfolioId: bundle.portfolioId,
+      liveSubdomain: subdomain,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       reportEndpoint: '/api/public/reports',
@@ -206,6 +209,16 @@ export function createPublicPortfolioRoutes(
       return c.body(code);
     } catch {
       return c.text('// Run pnpm build to generate sf-game.js', 404);
+    }
+  });
+  router.get('/sf-scene/sf-live.js', async (c) => {
+    try {
+      const code = await fs.readFile(path.join(sceneBundleDir, 'sf-live.js'), 'utf-8');
+      c.header('Content-Type', 'application/javascript; charset=utf-8');
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.body(code);
+    } catch {
+      return c.text('// Run pnpm build to generate sf-live.js', 404);
     }
   });
   router.get('/sf-scene/worlds/:file', async (c) => {
@@ -357,6 +370,9 @@ export function createPublicPortfolioRoutes(
           : undefined,
       gameScriptUrl: '/sf-scene/sf-game.js',
       worldScriptUrl: mode === 'immersive' ? '/sf-scene/worlds/sf-worlds.js' : undefined,
+      liveScriptUrl: '/sf-scene/sf-live.js',
+      livePortfolioId: bundle.portfolioId,
+      liveSubdomain: port.subdomain,
       fontBaseUrl: '/sf-fonts',
       analyticsEndpoint: `/api/analytics/collect/${bundle.portfolioId}`,
       shareToken: rawToken,

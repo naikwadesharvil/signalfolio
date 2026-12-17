@@ -1697,6 +1697,17 @@ export function renderCinematicHtml(opts: RenderPortfolioOptions): string {
         </script>`
       : ''
   }
+  ${
+    opts.liveScriptUrl && opts.liveSubdomain && opts.livePortfolioId
+      ? `<script id="sf-live-config" type="application/json">${safeJsonForScript({
+          subdomain: opts.liveSubdomain,
+          portfolioId: opts.livePortfolioId,
+          analyticsEndpoint: opts.analyticsEndpoint,
+          showBadge: Boolean(portfolio.showLiveViewersBadge),
+        })}</script>
+  <script type="module" src="${escapeHtml(opts.liveScriptUrl)}" defer></script>`
+      : ''
+  }
 </body>
 </html>`;
 }

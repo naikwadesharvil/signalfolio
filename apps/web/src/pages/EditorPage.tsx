@@ -1119,6 +1119,21 @@ export function EditorPage({
                 </select>
               </label>
 
+              <label className="flex items-center justify-between gap-2 cursor-pointer py-1">
+                <span className="text-[var(--text)]">Show public &ldquo;N viewing&rdquo; badge</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(doc.showLiveViewersBadge)}
+                  onChange={(e) =>
+                    applyDocChange((prev) => ({
+                      ...prev,
+                      showLiveViewersBadge: e.target.checked,
+                    }))
+                  }
+                  className="accent-[var(--signal)]"
+                />
+              </label>
+
               {doc.templateKey === 'cinematic' && (() => {
                 const cin = resolveCinematicConfig(doc.cinematic);
                 const updateCin = (patch: Partial<typeof cin>) =>

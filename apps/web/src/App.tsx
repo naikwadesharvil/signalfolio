@@ -9,6 +9,7 @@ import {
 } from '@signalfolio/ui';
 import { AppShell } from './components/AppShell.js';
 import { AuthModal, type AuthModalMode } from './components/AuthModal.js';
+import { useChannel } from './lib/realtime.js';
 import { NotFound404Page } from './components/NotFound404Page.js';
 import { SuspendedScreen } from './components/SuspendedScreen.js';
 import { LandingPage } from './pages/LandingPage.js';
@@ -322,6 +323,32 @@ function WorkspaceApp() {
     }
   }, [me?.user, pathname, pendingResumeFile, pendingResumeText]);
 
+  useChannel(
+    me?.user?.id ? [`user:${me.user.id}`] : [],
+    (env) => {
+      if (env.type !== 'analytics.tick') return;
+      const openedLabel = env.data['shareLinkOpened'];
+      if (typeof openedLabel === 'string' && openedLabel.length > 0) {
+        const portTitle = String(env.data['portfolioTitle'] ?? 'Portfolio');
+        pushToast({
+          title: `Share link opened: ${openedLabel}`,
+          description: `${portTitle} (${String(env.data['deviceClass'] ?? 'desktop')})`,
+          tone: 'info',
+        });
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try {
+            new Notification(`SignalFolio: ${openedLabel} opened`, {
+              body: `${portTitle} viewed on ${String(env.data['deviceClass'] ?? 'desktop')}`,
+            });
+          } catch {
+            // ignore notification errors
+          }
+        }
+      }
+    },
+    Boolean(me?.user?.id),
+  );
+
   if (authLoading) {
     return (
       <div
@@ -513,7 +540,7 @@ function WorkspaceApp() {
                 {activeNav === 'ai-studio' && (
                   <AiStudioPage overview={overview} onProfileSaved={loadOverview} />
                 )}
-                {activeNav === 'analytics' && <AnalyticsPage />}
+                {activeNav === 'analytics' && <AnalyticsPage userId={me.user.id} />}
                 {activeNav === 'admin' && me.user.role === 'admin' && (
                   <Suspense
                     fallback={
